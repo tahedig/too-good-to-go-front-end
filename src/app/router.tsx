@@ -16,6 +16,8 @@ import ReservationsPages from '@/pages/vendor/ReservationsPages'
 import VendorComingSoonPage from '@/pages/vendor/ComingSoonPage'
 import AdminDashboardPage from '@/pages/admin/DashboardPage'
 import AdminComingSoonPage from '@/pages/admin/ComingSoonPage'
+import AdminStoreDetailsPage from '@/pages/admin/StoreDetailsPage'
+import { env } from '@/config/env'
 import VendorListPage from '@/pages/admin/VendorListPage'
 import VendorReviewPage from '@/pages/admin/VendorReviewPage'
 import MapPage from '@/pages/MapPage'
@@ -133,8 +135,12 @@ export const router = createBrowserRouter([
       },
       {
         path: 'stores/:vendorId',
-        element: <VendorReviewPage key="store-details" mode="stores" />,
-        handle: { title: 'جزئیات فروشگاه', backTo: '/admin/stores' },
+        element: env.useMockApi ? (
+          <VendorReviewPage key="store-details" mode="stores" />
+        ) : (
+          <AdminStoreDetailsPage />
+        ),
+        handle: { title: 'مشخصات فروشگاه', backTo: '/admin/stores' },
       },
       {
         path: 'customers',
