@@ -120,6 +120,66 @@ in `src/features/auth/api/authApi.ts` when the backend is ready:
 - `POST /auth/recovery/otp`
 - `POST /auth/recovery/otp/verify`
 
+## Running the frontend against the local backend
+
+1. Start the API (in the backend checkout):
+
+   ```bash
+   docker compose up -d
+   docker compose ps          # api must be "running"; 0.0.0.0:8080->8080/tcp
+   curl -i http://localhost:8080/health
+   ```
+
+2. Start the frontend: `npm run dev`. The Vite proxy forwards `/api/*` to
+   `http://localhost:8080` and strips the `/api` prefix, so the browser only talks
+   to `http://localhost:5173` (no CORS involved). Point it somewhere else with
+   `VITE_PROXY_TARGET=http://host:port npm run dev`, and never set
+   `VITE_API_BASE_URL` to an absolute URL unless that host allows CORS.
+
+3. Vendor login needs the vendor role. `docker-compose.yml` does not set
+   `VENDOR_PHONES`, so every OTP login becomes a `customer` and all `/vendor/*`
+   routes answer `403`. Add the phone and recreate the container:
+
+   ```yaml
+   api:
+     environment:
+       VENDOR_PHONES: "+989121234567"
+       ADMIN_PHONES: "+989121234568"
+   ```
+
+   ```bash
+   docker compose up -d --force-recreate api
+   ```
+
+   Roles are only assigned when the user row is created (`user_roles`), so either
+   use a fresh phone or promote the existing row, then log in again:
+
+   ```bash
+   docker compose exec db psql -U app -d tgtg \
+     -c "UPDATE user_roles SET role_id = 2 WHERE user_id = (SELECT id FROM users WHERE phone = '+989121234567');"
+   ```
+
+   `OTP_EXPOSE_CODE=true` (already in `docker-compose.yml`) makes
+   `/auth/otp/request` return `debug_code`, which the vendor login page shows.
+
+4. Demo stores/offers/reservations come from the seed profile:
+
+   ```bash
+   docker compose --profile seed run --rm seed
+   ```
+
+5. The product create/edit/delete/publish routes do not exist in the backend yet
+   (see the contract below). To exercise that flow end to end, run the bundled
+   stand-in for just those routes — everything else keeps hitting the real API:
+
+   ```bash
+   npm run mock:vendor                                # terminal 1, :8081
+   VITE_MOCK_VENDOR_OFFERS=true npm run dev           # terminal 2
+   ```
+
+   The mock keeps offers in memory and implements validation errors in the same
+   `{ error: { message, details } }` shape the backend uses.
+
 ## Vendor dashboard API integration
 
 The implemented vendor pages use service modules under `src/services/vendor/`:
