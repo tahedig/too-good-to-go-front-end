@@ -35,7 +35,7 @@ LABEL org.opencontainers.image.title="Tahe Dig Frontend" \
       org.opencontainers.image.revision=$VCS_REF \
       org.opencontainers.image.created=$BUILD_DATE
 
-ENV BACKEND_UPSTREAM=http://host.docker.internal:8080 \
+ENV BACKEND_UPSTREAM=http://host.docker.internal:8082 \
     NGINX_ENVSUBST_FILTER=BACKEND_UPSTREAM
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template

@@ -8,6 +8,10 @@ React + TypeScript + Vite + Tailwind CSS v4.
     copy .env.example .env
     npm run dev
 
+Vite serves the frontend at <http://localhost:5173> and proxies `/api/*` to
+the backend on port `8082`. Set `HOST_API_PORT` before starting Vite if the
+backend uses a different host port.
+
 ## Scripts
 
 - `npm run dev` — dev server
@@ -21,9 +25,10 @@ Build and run the frontend locally:
 
     docker compose up --build
 
-The container listens on <http://localhost:8080>. It proxies `/api/*` to
+The container is available at <http://localhost:3000>. It proxies `/api/*` to
 `BACKEND_UPSTREAM` after removing the `/api` prefix. Local Compose defaults to
-`http://host.docker.internal:8080`, which matches the Go API's exposed port.
+`http://host.docker.internal:8082`. Set `HOST_API_PORT` before running
+`docker compose up -d` if the backend uses a different host port.
 
 Container endpoints:
 

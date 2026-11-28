@@ -26,14 +26,14 @@ export type AdminStoreWorkingHour = {
   is_closed: boolean
 }
 
-type SubscriptionStatus = 'active' | 'pending_review' | 'expired' | 'cancelled'
+type SubscriptionStatus = 'active' | 'pending_review' | 'expired' | 'rejected' | 'cancelled'
 
 export type AdminStoreSubscription = {
   status: SubscriptionStatus
   current_plan: string
   commission_rate: number
-  period_start: string
-  period_end: string
+  period_start?: string
+  period_end?: string
   remaining_days: number
   upgrade_request?: string
 }

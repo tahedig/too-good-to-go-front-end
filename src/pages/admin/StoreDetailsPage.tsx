@@ -36,6 +36,7 @@ const subscriptionStatuses = {
   active: { label: 'فعال', tone: 'bg-success-subtle text-success' },
   pending_review: { label: 'در انتظار بررسی', tone: 'bg-warning-subtle text-warning' },
   expired: { label: 'منقضی‌شده', tone: 'bg-error-subtle text-error' },
+  rejected: { label: 'ردشده', tone: 'bg-error-subtle text-error' },
   cancelled: { label: 'لغوشده', tone: 'bg-error-subtle text-error' },
 }
 const orderStatuses: Record<string, string> = {
@@ -266,9 +267,12 @@ function StoreLocation({ location }: { location: AdminStore['location'] }) {
 
 function Subscription({ subscription }: { subscription: AdminStoreSubscription }) {
   const { label, tone } = subscriptionStatuses[subscription.status]
-  const periodStart = new Date(subscription.period_start)
-  const periodEnd = new Date(subscription.period_end)
-  const period = periodStart <= periodEnd ? periodFormat.formatRange(periodStart, periodEnd) : '—'
+  const periodStart = subscription.period_start ? new Date(subscription.period_start) : null
+  const periodEnd = subscription.period_end ? new Date(subscription.period_end) : null
+  const period =
+    periodStart && periodEnd && periodStart <= periodEnd
+      ? periodFormat.formatRange(periodStart, periodEnd)
+      : '—'
   return (
     <Panel
       title="اشتراک فروشنده"
@@ -280,7 +284,7 @@ function Subscription({ subscription }: { subscription: AdminStoreSubscription }
         <DetailRow label="کمیسیون">{numberFormat.format(subscription.commission_rate)}٪</DetailRow>
         <DetailRow label="دوره">{period}</DetailRow>
         <DetailRow label="باقی‌مانده">
-          {numberFormat.format(subscription.remaining_days)} روز
+          {periodEnd ? `${numberFormat.format(subscription.remaining_days)} روز` : '—'}
         </DetailRow>
         {subscription.upgrade_request && (
           <DetailRow label="درخواست ارتقا">{subscription.upgrade_request}</DetailRow>

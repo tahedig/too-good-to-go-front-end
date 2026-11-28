@@ -11,7 +11,7 @@ services:
         VCS_REF: local
         BUILD_DATE: local
     environment:
-      BACKEND_UPSTREAM: http://host.docker.internal:8080
+      BACKEND_UPSTREAM: http://host.docker.internal:${HOST_API_PORT:-8082}
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     ports:
