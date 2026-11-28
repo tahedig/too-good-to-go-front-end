@@ -6,6 +6,7 @@ import { SearchField } from '@/components/ui/SearchField'
 import { describeError } from '@/features/vendor-approval/errors'
 import type { DescribedError } from '@/features/vendor-approval/errors'
 import { vendorApprovalApi } from '@/features/vendor-approval/api'
+import { adminManagedStoresApi } from '@/features/admin/api/adminManagedStoresApi'
 import { formatVendorDate } from '@/features/vendor-approval/constants'
 import type { Vendor, VendorListResponse, VendorStatus } from '@/features/vendor-approval/types'
 import { StateCard, VendorStatusBadge } from '@/features/vendor-approval/components/VendorUi'
@@ -153,7 +154,8 @@ export default function VendorListPage({ mode }: { mode: VendorListMode }) {
   const requestKey = `${mode}|${filter.value}|${search}|${page}|${reloadCount}`
   useEffect(() => {
     let active = true
-    vendorApprovalApi
+    const api = mode === 'requests' ? vendorApprovalApi : adminManagedStoresApi
+    api
       .list({ statuses: filter.statuses, search, page, pageSize: PAGE_SIZE })
       .then((data) => {
         if (active) setResult({ key: requestKey, data, error: null })
@@ -169,7 +171,7 @@ export default function VendorListPage({ mode }: { mode: VendorListMode }) {
     return () => {
       active = false
     }
-  }, [filter, search, page, requestKey])
+  }, [filter, search, page, requestKey, mode])
 
   const loading = result?.key !== requestKey
   const data = result?.data ?? null
@@ -191,7 +193,7 @@ export default function VendorListPage({ mode }: { mode: VendorListMode }) {
 
   return (
     <div className="mx-auto flex w-full max-w-260 flex-col gap-4">
-      {data && (
+      {data && mode === 'requests' && (
         <dl className={`grid gap-3 ${config.stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
           {config.stats.map(({ status, label }) => (
             <div
