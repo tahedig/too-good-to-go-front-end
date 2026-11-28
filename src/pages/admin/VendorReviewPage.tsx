@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { describeError } from '@/features/vendor-approval/errors'
 import { toPersianDigits } from '@/lib/digits'
 import { vendorApprovalApi } from '@/features/vendor-approval/api'
+import { adminManagedStoresApi } from '@/features/admin/api/adminManagedStoresApi'
 import { formatPhone, formatVendorDate, reasonLabel } from '@/features/vendor-approval/constants'
 import { DecisionDialog } from '@/features/vendor-approval/components/DecisionDialog'
 import {
@@ -77,7 +78,8 @@ export default function VendorReviewPage({ mode }: { mode: VendorListMode }) {
   const requestKey = `${vendorId}|${reloadCount}`
   useEffect(() => {
     let active = true
-    vendorApprovalApi
+    const api = mode === 'requests' ? vendorApprovalApi : adminManagedStoresApi
+    api
       .get(vendorId)
       .then((loaded) => {
         if (active) setResult({ key: requestKey, vendor: loaded, error: null })
@@ -90,7 +92,7 @@ export default function VendorReviewPage({ mode }: { mode: VendorListMode }) {
     return () => {
       active = false
     }
-  }, [vendorId, requestKey])
+  }, [vendorId, requestKey, mode])
 
   const isCurrent = result?.key === requestKey
   const vendor = isCurrent ? result.vendor : null

@@ -8,6 +8,7 @@ import { createServer } from 'vite'
 
 let vite
 let httpVendorApprovalApi
+let adminManagedStoresApi
 let describeError
 let ApiError
 let VendorListPage
@@ -26,12 +27,90 @@ before(async () => {
   ;({ httpVendorApprovalApi } = await vite.ssrLoadModule(
     '/src/features/vendor-approval/api/httpVendorApprovalApi.ts',
   ))
+  ;({ adminManagedStoresApi } = await vite.ssrLoadModule(
+    '/src/features/admin/api/adminManagedStoresApi.ts',
+  ))
   ;({ describeError } = await vite.ssrLoadModule('/src/features/vendor-approval/errors.ts'))
   ;({ ApiError } = await vite.ssrLoadModule('/src/lib/api/client.ts'))
   ;({ default: VendorListPage } = await vite.ssrLoadModule('/src/pages/admin/VendorListPage.tsx'))
   ;({ default: VendorReviewPage } = await vite.ssrLoadModule(
     '/src/pages/admin/VendorReviewPage.tsx',
   ))
+})
+
+test('adminManagedStoresApi calls the supplied list, detail, and update routes', async (t) => {
+  const calls = []
+  const store = {
+    id: 'store-1',
+    name: 'نان صبحگاهی',
+    owner_name: 'آیدا کریمی',
+    category: 'نانوایی',
+    category_name: 'نانوایی',
+    phone: '+989121111111',
+    biography: 'نان روز',
+    pickup_instructions: 'از صندوق تحویل بگیرید',
+    city: 'تهران',
+    address_line: 'خیابان شریعتی، پلاک ۲۴',
+    location: { latitude: 35.7, longitude: 51.4, city: 'تهران', address_line: 'شریعتی' },
+    image_url: null,
+    status: 'approved',
+    is_active: true,
+    vendor_status: 'approved',
+    approval_status: 'approved',
+    accepts_orders: true,
+    active_products_count: 3,
+    rating_avg: 4.8,
+    rating_count: 10,
+    trust_score: 90,
+    meals_saved: 20,
+    working_hours: [],
+    images: [],
+    created_at: '2026-10-19T08:30:00Z',
+    updated_at: '2026-10-20T08:30:00Z',
+  }
+
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const parsed = new URL(url, 'http://test.invalid')
+    calls.push({
+      method: init?.method ?? 'GET',
+      path: parsed.pathname + parsed.search,
+      body: init?.body ? JSON.parse(init.body) : null,
+    })
+    if (parsed.pathname === '/api/admin/stores' && !parsed.searchParams.has('cursor')) {
+      return Response.json({ items: [store], total: 21, has_more: true, next_cursor: 'next-1' })
+    }
+    if (parsed.pathname === '/api/admin/stores' && parsed.searchParams.get('cursor') === 'next-1') {
+      return Response.json({ items: [store], total: 21, has_more: false, next_cursor: null })
+    }
+    if (parsed.pathname === '/api/admin/stores/store-1') return Response.json(store)
+    throw new Error(`unexpected ${parsed.pathname}`)
+  })
+
+  const list = await adminManagedStoresApi.list({
+    statuses: ['approved'],
+    search: 'نان',
+    page: 2,
+    pageSize: 20,
+  })
+  assert.equal(list.items[0].storeName, 'نان صبحگاهی')
+  assert.equal(list.items[0].address, 'خیابان شریعتی، پلاک ۲۴')
+
+  const detail = await adminManagedStoresApi.get('store-1')
+  assert.equal(detail.status, 'approved')
+
+  const updated = await adminManagedStoresApi.update('store-1', { accepts_orders: false })
+  assert.equal(updated.id, 'store-1')
+
+  assert.deepEqual(
+    calls.map((call) => `${call.method} ${call.path}`),
+    [
+      'GET /api/admin/stores?limit=20&search=%D9%86%D8%A7%D9%86&status=approved',
+      'GET /api/admin/stores?limit=20&search=%D9%86%D8%A7%D9%86&status=approved&cursor=next-1',
+      'GET /api/admin/stores/store-1',
+      'PATCH /api/admin/stores/store-1',
+    ],
+  )
+  assert.deepEqual(calls.at(-1).body, { accepts_orders: false })
 })
 
 after(async () => {
