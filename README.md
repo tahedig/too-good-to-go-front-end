@@ -124,11 +124,61 @@ in `src/features/auth/api/authApi.ts` when the backend is ready:
 
 The implemented vendor pages use service modules under `src/services/vendor/`:
 
-- `productsService.ts` — product listing, detail, create/edit, remove, and unpublish operations
+- `productsService.ts` — product listing, detail, create/edit, remove, publish and unpublish operations
 - `ordersService.ts` — vendor order listing
 - `reservationsService.ts` — vendor reservation listing
 
-The supplied Go API list is now used by `ordersService.ts` and `reservationsService.ts`: both load the authenticated vendor's orders from `GET /orders`, including cursor pagination. The current contract has no separate reservation endpoint or delivery-confirmation action, so the reservation view is read-only. `productsService.ts` remains a clearly marked local demo adapter because the supplied list does not include vendor product CRUD or image-upload endpoints; the public store-offers endpoint does not provide enough data or operations for product create/edit. New integrations use `apiRequest` in `src/lib/api/client.ts`, which reads `VITE_API_BASE_URL` and the stored access token.
+The supplied Go API list is now used by `ordersService.ts` and `reservationsService.ts`: both load the authenticated vendor's orders from `GET /orders`, including cursor pagination. The current contract has no separate reservation endpoint or delivery-confirmation action, so the reservation view is read-only. New integrations use `apiRequest` in `src/lib/api/client.ts`, which reads `VITE_API_BASE_URL` and the stored access token.
+
+### Vendor product API contract
+
+`productsService.ts` is wired to the backend and no longer writes products to `localStorage` in live mode. The pages use this contract:
+
+| Operation | Method and path | Body / response |
+| --- | --- | --- |
+| List (incl. drafts) | `GET /vendor/offers?store_id=&limit=&cursor=` | `{ items: Offer[] }` or `{ offers: Offer[] }` |
+| Create | `POST /vendor/offers` | offer payload, returns the created `Offer` |
+| Update | `PATCH /vendor/offers/{id}` (falls back to `PUT`) | offer payload |
+| Delete | `DELETE /vendor/offers/{id}` | `204` or the deleted offer |
+| Publish / unpublish | `PATCH /vendor/offers/{id}/status` | `{ "is_active": true \| false, "status": "active" \| "inactive" }` |
+
+Offer payload (snake_case, matching the public catalogue DTOs):
+
+```json
+{
+  "store_id": "store-public-id",
+  "title": "…",
+  "description": "…",
+  "category_name": "نانوایی",
+  "original_price": 120000,
+  "price": 45000,
+  "quantity_available": 4,
+  "quantity_total": 4,
+  "pickup_start": "2026-11-26T18:00:00+03:30",
+  "pickup_end": "2026-11-26T19:00:00+03:30",
+  "cancellation_deadline": "2026-11-26T16:00:00+03:30",
+  "allergens": ["gluten"],
+  "allergens_declared": true,
+  "image_url": "https://…",
+  "image_urls": ["https://…"],
+  "status": "active",
+  "is_active": true
+}
+```
+
+Both route layouts are attempted, so the pages also work when offers are nested under the store: `GET|POST /vendor/stores/{storeId}/offers`. A `404`, `405` or `501` means "route not mounted here" and the next candidate is tried; any other status is reported to the user. When neither layout answers, the product list falls back to the read-only public catalogue (`GET /stores/{id}/offers` + `GET /offers/{id}`) and the pages show a warning that names the missing endpoint instead of pretending the change was saved.
+
+Image upload is not part of the contract yet: only remote `http(s)` image URLs are sent (`image_url`, `image_urls`). Files picked from the device stay in the browser and the editor states this next to the image picker.
+
+The `?preview=1` DEV flag still runs the pages against the local demo adapter (`tahedig.vendor.products.v1` in `localStorage`) so the UI can be reviewed without a backend.
+
+To check which vendor routes a running backend exposes:
+
+```bash
+curl -s "$API_BASE/swagger/doc.json" | grep -o '"/vendor/[^"]*"' | sort -u
+```
+
+At the time of writing, `tahedig/too-good-to-go-back-end` (`main`, commit `d3d7381`) registers only `/vendor/stores`, `/vendor/store-requests`, `/vendor/store`, `/vendor/dashboard` and `/vendor/orders*`; there is no vendor offer create/edit/delete/status route and no image-upload route. Until those routes exist, saving a product surfaces the missing-endpoint error above.
 
 ## Customer product details
 

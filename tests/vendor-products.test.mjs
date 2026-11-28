@@ -70,6 +70,8 @@ test('loads vendor stores, requests, and active store offers with /offers/:id en
         ],
       })
     }
+    if (pathname === '/api/vendor/offers') return Response.json({}, { status: 404 })
+    if (pathname === '/api/vendor/stores/store-1/offers') return Response.json({}, { status: 404 })
     if (pathname === '/api/stores/store-1/offers') {
       const cursor = searchParams.get('cursor')
       if (!cursor) {
@@ -126,6 +128,7 @@ test('loads vendor stores, requests, and active store offers with /offers/:id en
   const res = await vendorProductsService.listWithContext()
   assert.equal(res.catalogueSupported, true)
   assert.equal(res.canManageProducts, false)
+  assert.equal(res.mutationsSupported, false)
   assert.equal(res.stores.length, 1)
   assert.equal(res.pendingRequests.length, 1)
   assert.equal(res.products.length, 2)
@@ -147,12 +150,15 @@ test('degrades cleanly when catalogue /stores/:id/offers returns 404 without dat
       })
     }
     if (pathname === '/api/vendor/store-requests') return Response.json({ requests: [] })
+    if (pathname === '/api/vendor/offers') return Response.json({}, { status: 404 })
+    if (pathname === '/api/vendor/stores/store-1/offers') return Response.json({}, { status: 404 })
     if (pathname === '/api/stores/store-1/offers') return Response.json({}, { status: 404 })
     throw new Error(`unexpected request: ${pathname}`)
   })
 
   const res = await vendorProductsService.listWithContext()
   assert.equal(res.catalogueSupported, false)
+  assert.equal(res.mutationsSupported, false)
   assert.deepEqual(res.products, [])
 })
 
@@ -165,19 +171,181 @@ test('does not fall back when /vendor/stores returns 401 unauthorized', async (t
   )
 })
 
-test('rejects live product mutations with 501 instead of faking persistence in localStorage', async () => {
+const productInput = {
+  name: 'بستهٔ صبحانه',
+  store: 'نانوایی ولیعصر',
+  storeId: 'store-1',
+  category: 'نانوایی',
+  price: 45000,
+  originalPrice: 120000,
+  imageSrc: undefined,
+  status: 'active',
+  description: 'نان تازه',
+  pickupDate: '2026-11-26',
+  startTime: '18:00',
+  endTime: '19:00',
+  cancellationTime: '16:00',
+  allergens: 'gluten',
+  images: [],
+  quantity: 4,
+}
+
+test('creates a product with POST /vendor/offers and the backend payload contract', async (t) => {
+  let captured
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    captured = { url: new URL(url, 'http://test.invalid'), init }
+    return Response.json({ id: 'offer-9', title: 'بستهٔ صبحانه' }, { status: 201 })
+  })
+
+  const created = await vendorProductsService.create(productInput)
+
+  assert.equal(captured.url.pathname, '/api/vendor/offers')
+  assert.equal(captured.init.method, 'POST')
+  assert.deepEqual(JSON.parse(captured.init.body), {
+    store_id: 'store-1',
+    title: 'بستهٔ صبحانه',
+    description: 'نان تازه',
+    category_name: 'نانوایی',
+    original_price: 120000,
+    price: 45000,
+    quantity_available: 4,
+    quantity_total: 4,
+    pickup_start: '2026-11-26T18:00:00+03:30',
+    pickup_end: '2026-11-26T19:00:00+03:30',
+    cancellation_deadline: '2026-11-26T16:00:00+03:30',
+    allergens: ['gluten'],
+    allergens_declared: true,
+    image_url: null,
+    image_urls: [],
+    status: 'active',
+    is_active: true,
+  })
+  assert.equal(created.id, 'offer-9')
+  assert.equal(created.inventory.available, 4)
+})
+
+test('falls back to POST /vendor/stores/:id/offers when the flat offer route is missing', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const { pathname } = new URL(url, 'http://test.invalid')
+    calls.push(`${init.method} ${pathname}`)
+    if (pathname === '/api/vendor/offers') return Response.json({}, { status: 404 })
+    return Response.json({ id: 'offer-10' }, { status: 201 })
+  })
+
+  const created = await vendorProductsService.create(productInput)
+
+  assert.deepEqual(calls, ['POST /api/vendor/offers', 'POST /api/vendor/stores/store-1/offers'])
+  assert.equal(created.id, 'offer-10')
+})
+
+test('reports a missing vendor product API instead of faking persistence in localStorage', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({}, { status: 404 }))
+
   await assert.rejects(
-    () => vendorProductsService.unpublish('offer-1'),
-    (error) => error instanceof ApiError && error.status === 501,
+    () => vendorProductsService.create(productInput),
+    (error) =>
+      error instanceof ApiError &&
+      error.status === 404 &&
+      /در دسترس نیست/.test(error.message) &&
+      /POST \/vendor\/offers/.test(error.message),
   )
-  await assert.rejects(
-    () => vendorProductsService.publish('offer-1'),
-    (error) => error instanceof ApiError && error.status === 501,
+  assert.equal(globalThis.localStorage.getItem('tahedig.vendor.products.v1'), null)
+})
+
+test('updates, deletes, and publishes through the vendor offer API', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const { pathname } = new URL(url, 'http://test.invalid')
+    calls.push({ pathname, method: init.method, body: init.body ? JSON.parse(init.body) : null })
+    if (init.method === 'DELETE') return new Response(null, { status: 204 })
+    return Response.json({ id: 'offer-1', status: 'active' })
+  })
+
+  await vendorProductsService.update('offer-1', { ...productInput, quantity: 6 })
+  await vendorProductsService.publish('offer-1')
+  await vendorProductsService.unpublish('offer-1')
+  await vendorProductsService.remove('offer-1')
+
+  assert.deepEqual(
+    calls.map((call) => `${call.method} ${call.pathname}`),
+    [
+      'PATCH /api/vendor/offers/offer-1',
+      'PATCH /api/vendor/offers/offer-1/status',
+      'PATCH /api/vendor/offers/offer-1/status',
+      'DELETE /api/vendor/offers/offer-1',
+    ],
   )
-  await assert.rejects(
-    () => vendorProductsService.remove('offer-1'),
-    (error) => error instanceof ApiError && error.status === 501,
+  assert.equal(calls[0].body.quantity_available, 6)
+  assert.deepEqual(
+    { is_active: calls[1].body.is_active, status: calls[1].body.status },
+    { is_active: true, status: 'active' },
   )
+  assert.deepEqual(
+    { is_active: calls[2].body.is_active, status: calls[2].body.status },
+    { is_active: false, status: 'inactive' },
+  )
+})
+
+test('lists draft products from GET /vendor/offers instead of the public catalogue', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const { pathname, searchParams } = new URL(url, 'http://test.invalid')
+    calls.push(pathname)
+    if (pathname === '/api/vendor/stores') {
+      return Response.json({
+        stores: [{ public_id: 'store-1', name: 'نانوایی ولیعصر', approval_status: 'approved' }],
+      })
+    }
+    if (pathname === '/api/vendor/store-requests') return Response.json({ requests: [] })
+    if (pathname === '/api/vendor/offers') {
+      assert.equal(searchParams.get('store_id'), 'store-1')
+      return Response.json({
+        items: [
+          {
+            id: 'offer-draft',
+            title: 'بستهٔ پیش‌نویس',
+            price: 30000,
+            original_price: 90000,
+            quantity_available: 5,
+            quantity_total: 5,
+            status: 'draft',
+            is_active: false,
+            pickup_start: '2026-11-26T14:30:00Z',
+            pickup_end: '2026-11-26T15:30:00Z',
+            store: { id: 'store-1', name: 'نانوایی ولیعصر' },
+          },
+          {
+            id: 'offer-inactive',
+            title: 'بستهٔ غیرفعال',
+            price: 40000,
+            original_price: 100000,
+            quantity_available: 2,
+            quantity_total: 6,
+            is_active: false,
+            pickup_start: '2026-11-26T16:30:00Z',
+            pickup_end: '2026-11-26T17:30:00Z',
+            store: { id: 'store-1', name: 'نانوایی ولیعصر' },
+          },
+        ],
+      })
+    }
+    throw new Error(`unexpected request: ${pathname}`)
+  })
+
+  const res = await vendorProductsService.listWithContext()
+
+  assert.equal(res.mutationsSupported, true)
+  assert.equal(res.canManageProducts, true)
+  assert.deepEqual(
+    res.products.map((product) => [product.id, product.status]),
+    [
+      ['offer-draft', 'draft'],
+      ['offer-inactive', 'inactive'],
+    ],
+  )
+  assert.equal(res.products[1].inventory.reserved, 4)
+  assert.deepEqual(calls.filter((path) => path.startsWith('/api/stores/')), [])
 })
 
 test('supports publish and unpublish transitions in DEV preview mode', async () => {

@@ -7,7 +7,10 @@ import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Select } from '@/components/ui/Select'
 import { VendorProductCard } from '@/components/vendor/VendorProductCard'
 import { ApiError } from '@/lib/api/client'
-import { vendorProductsService } from '@/services/vendor/productsService'
+import {
+  VENDOR_OFFER_WRITE_API,
+  vendorProductsService,
+} from '@/services/vendor/productsService'
 import type {
   VendorProductsLoadResult,
   VendorProductStoreSummary,
@@ -59,9 +62,11 @@ function StoreContextStrip({
 function ProductsApiNotice({
   preview,
   catalogueSupported,
+  mutationsSupported,
 }: {
   preview: boolean
   catalogueSupported: boolean
+  mutationsSupported: boolean
 }) {
   if (preview) {
     return (
@@ -74,13 +79,17 @@ function ProductsApiNotice({
     )
   }
 
+  // The page is wired to the backend; this notice only appears while the server
+  // does not expose the vendor offer API yet.
+  if (mutationsSupported) return null
+
   return (
-    <InlineAlert tone="info">
+    <InlineAlert tone="warning">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span>
           {catalogueSupported
-            ? 'بسته‌های فعال از سرویس فروشگاه‌ها خوانده می‌شوند؛ ثبت، ویرایش، حذف، پیش‌نویس و تغییر وضعیت انتشار محصول هنوز در API بک‌اند پیاده‌سازی نشده است.'
-            : 'نمایش لیست بسته‌های فروشگاه در سرور به دیتابیس متصل است و API ثبت، ویرایش، حذف و انتشار محصول هنوز در بک‌اند پیاده‌سازی نشده است.'}
+            ? `سرویس مدیریت محصول روی سرور فعال نیست (${VENDOR_OFFER_WRITE_API} → 404). بسته‌های فعال موقتاً از کاتالوگ عمومی خوانده می‌شوند و پیش‌نویس‌ها دیده نمی‌شوند.`
+            : `سرویس مدیریت محصول روی سرور در دسترس نیست (${VENDOR_OFFER_WRITE_API} → 404) و لیست بسته‌های فروشگاه هم از سرور خوانده نشد.`}
         </span>
         {import.meta.env.DEV && (
           <ButtonLink to="/vendor/products?preview=1" variant="secondary" size="sm">
@@ -99,6 +108,7 @@ function EmptyState({
   storeSubtitle,
   preview,
   catalogueSupported,
+  mutationsSupported,
   stores,
   pendingRequests,
 }: {
@@ -108,6 +118,7 @@ function EmptyState({
   storeSubtitle: string
   preview: boolean
   catalogueSupported: boolean
+  mutationsSupported: boolean
   stores: VendorProductStoreSummary[]
   pendingRequests: VendorProductStoreSummary[]
 }) {
@@ -117,7 +128,11 @@ function EmptyState({
       <div className="flex flex-col gap-4 p-4 lg:px-20 lg:py-6">
         {message && <InlineAlert tone="success">{message}</InlineAlert>}
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
-        <ProductsApiNotice preview={preview} catalogueSupported={catalogueSupported} />
+        <ProductsApiNotice
+          preview={preview}
+          catalogueSupported={catalogueSupported}
+          mutationsSupported={mutationsSupported}
+        />
         <h1 className="text-title-lg text-text-primary lg:text-title-xl">محصولات</h1>
         <p className="text-body-lg text-text-secondary">{storeSubtitle}</p>
 
@@ -288,6 +303,7 @@ function ProductsContent({ preview }: { preview: boolean }) {
         storeSubtitle={storeSubtitle}
         preview={preview}
         catalogueSupported={result.catalogueSupported}
+        mutationsSupported={result.mutationsSupported}
         stores={stores}
         pendingRequests={pendingRequests}
       />
@@ -386,7 +402,11 @@ function ProductsContent({ preview }: { preview: boolean }) {
             </Button>
           </div>
         )}
-        <ProductsApiNotice preview={preview} catalogueSupported={result.catalogueSupported} />
+        <ProductsApiNotice
+          preview={preview}
+          catalogueSupported={result.catalogueSupported}
+          mutationsSupported={result.mutationsSupported}
+        />
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
         <h1 className="text-title-xl text-text-primary lg:text-display-xl">محصولات</h1>
 

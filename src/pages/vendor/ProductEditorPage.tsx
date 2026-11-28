@@ -12,7 +12,7 @@ import { ApiError } from '@/lib/api/client'
 import { toEnglishDigits, toPersianDigits } from '@/lib/digits'
 import { formatPrice } from '@/lib/format'
 import { DEFAULT_STORE_CATEGORIES } from '@/services/storeService'
-import { vendorProductsService } from '@/services/vendor/productsService'
+import { VENDOR_OFFER_WRITE_API, vendorProductsService } from '@/services/vendor/productsService'
 import type {
   ProductInput,
   StoredProduct,
@@ -173,6 +173,7 @@ export default function ProductEditorPage() {
   const [deleteError, setDeleteError] = useState('')
   const [saveFailed, setSaveFailed] = useState(false)
   const [menu, setMenu] = useState<number | null>(null)
+  const [mutationsSupported, setMutationsSupported] = useState(true)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -185,15 +186,19 @@ export default function ProductEditorPage() {
     setValues(blank)
 
     async function loadInitial() {
-      const [categoriesResult, contextResult, productResult] = await Promise.allSettled([
-        vendorProductsService.listCategories(controller.signal),
-        vendorProductsService.loadContext({ preview: isPreviewMode, signal: controller.signal }),
-        id
-          ? vendorProductsService.get(id, { preview: isPreviewMode, signal: controller.signal })
-          : Promise.resolve(undefined),
-      ])
+      const [categoriesResult, contextResult, productResult, supportResult] =
+        await Promise.allSettled([
+          vendorProductsService.listCategories(controller.signal),
+          vendorProductsService.loadContext({ preview: isPreviewMode, signal: controller.signal }),
+          id
+            ? vendorProductsService.get(id, { preview: isPreviewMode, signal: controller.signal })
+            : Promise.resolve(undefined),
+          vendorProductsService.checkSupport(controller.signal),
+        ])
 
       if (controller.signal.aborted) return
+
+      if (supportResult.status === 'fulfilled') setMutationsSupported(supportResult.value)
 
       if (categoriesResult.status === 'fulfilled' && categoriesResult.value.length > 0) {
         setCategories(categoriesResult.value)
@@ -299,8 +304,16 @@ export default function ProductEditorPage() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
+    const storeId = stores.find((store) => store.name === values.store)?.id
+    if (!storeId && !isPreviewMode) {
+      setErrors((current) => ({ ...current, store: 'فروشگاه انتخاب‌شده در سرور پیدا نشد.' }))
+      setAlert('فروشگاه انتخاب‌شده در سرور پیدا نشد. فروشگاه را دوباره انتخاب کنید.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     const input: ProductInput = {
       ...values,
+      storeId,
       name: values.name.trim(),
       originalPrice: priceNumber(values.originalPrice) || 0,
       price: priceNumber(values.price) || 0,
@@ -469,18 +482,21 @@ export default function ProductEditorPage() {
           </ButtonLink>
         </div>
       ) : (
-        <InlineAlert tone="info">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>
-              API ثبت، ویرایش، حذف و تغییر وضعیت انتشار محصول هنوز در بک‌اند پیاده‌سازی نشده است.
-            </span>
-            {import.meta.env.DEV && (
-              <ButtonLink to="/vendor/products?preview=1" variant="secondary" size="sm">
-                پیش‌نمایش مدیریت محصولات
-              </ButtonLink>
-            )}
-          </div>
-        </InlineAlert>
+        !mutationsSupported && (
+          <InlineAlert tone="warning">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                سرویس مدیریت محصول روی سرور فعال نیست ({VENDOR_OFFER_WRITE_API}). تا فعال‌شدن این
+                مسیر، ذخیره، ویرایش، حذف و تغییر وضعیت انتشار با خطای سرور متوقف می‌شود.
+              </span>
+              {import.meta.env.DEV && (
+                <ButtonLink to="/vendor/products?preview=1" variant="secondary" size="sm">
+                  پیش‌نمایش مدیریت محصولات
+                </ButtonLink>
+              )}
+            </div>
+          </InlineAlert>
+        )
       )}
       {alert && (
         <div className="flex items-center gap-2 rounded-md border border-error bg-surface shadow-2">
@@ -640,6 +656,12 @@ export default function ProductEditorPage() {
               <p className="text-caption text-text-secondary">
                 برای تغییر ترتیب، از منوی تصویر استفاده کنید.
               </p>
+              {!isPreviewMode && (
+                <p className="text-caption text-warning">
+                  سرویس آپلود تصویر روی سرور فعال نیست؛ فایل‌های انتخاب‌شده از این دستگاه فقط
+                  به‌صورت لینک تصویر (URL) با محصول ذخیره می‌شوند.
+                </p>
+              )}
               {values.images.length ? (
                 <div className="grid grid-cols-2 gap-3">
                   {values.images.map((src, index) => (
