@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, MapPin, Search, SlidersHorizontal, UserRound, WifiOff, X } from 'lucide-react'
+import {
+  ArrowRight,
+  ChevronDown,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+  UserRound,
+  WifiOff,
+  X,
+} from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { FoodListingCard } from '@/components/ui/FoodListingCard'
 import { Modal } from '@/components/ui/Modal'
@@ -532,8 +541,7 @@ export default function SearchResultsPage() {
               'پیشنهادهای فروشگاه‌های اطراف'
             )}
           </p>
-          <label className="flex items-center gap-3 text-label-md text-primary">
-            مرتب‌سازی:
+          <div className="relative inline-flex items-center">
             <select
               aria-label="مرتب‌سازی پیشنهادها"
               value={filters.sort === 'nearest' && !location ? 'newest' : filters.sort}
@@ -542,7 +550,7 @@ export default function SearchResultsPage() {
                   updateFilters({ ...filters, sort: event.target.value })
                 }
               }}
-              className="h-11 rounded-md border border-border-input bg-surface px-3 text-body-md text-primary"
+              className="h-11 appearance-none rounded-md border border-border-input bg-surface pr-3 pl-10 text-body-md text-primary"
             >
               {sortOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -550,7 +558,12 @@ export default function SearchResultsPage() {
                 </option>
               ))}
             </select>
-          </label>
+            {/* custom arrow, positioned where you want it */}
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 size-4 text-secondary"
+            />
+          </div>
         </div>
 
         {loadError ? (
@@ -583,7 +596,9 @@ export default function SearchResultsPage() {
                   <FoodListingCard
                     key={offer.id}
                     {...offer}
-                    renderLink={(props) => <Link to={`/products/${encodeURIComponent(offer.id)}`} {...props} />}
+                    renderLink={(props) => (
+                      <Link to={`/products/${encodeURIComponent(offer.id)}`} {...props} />
+                    )}
                     headingLevel={2}
                     saved={savedOffers[offer.id] ?? offer.isFavorite}
                     onSaveChange={(saved) => void updateSaved(offer.id, saved)}
