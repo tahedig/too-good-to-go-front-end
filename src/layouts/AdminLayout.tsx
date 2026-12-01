@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
+  ArrowRight,
   ChevronDown,
   CircleHelp,
   LayoutDashboard,
@@ -107,7 +108,16 @@ function getAdminPageTitle(pathname: string): string {
     return 'بررسی درخواست'
   }
   if (normalizedPathname.startsWith('/admin/stores/')) {
-    return 'جزئیات فروشگاه'
+    return 'مشخصات فروشگاه'
+  }
+  if (normalizedPathname.startsWith('/admin/products/')) {
+    return 'جزئیات محصول'
+  }
+  if (normalizedPathname.startsWith('/admin/orders/')) {
+    return 'جزئیات سفارش'
+  }
+  if (normalizedPathname.startsWith('/admin/customers/')) {
+    return 'مشخصات مشتری'
   }
   if (normalizedPathname.startsWith('/admin/finance')) {
     const section = normalizedPathname.split('/')[3]
@@ -116,6 +126,16 @@ function getAdminPageTitle(pathname: string): string {
   }
   const match = NAV_ITEMS.find((item) => item.matches(normalizedPathname))
   return match?.label ?? 'داشبورد'
+}
+
+function getAdminBackTo(pathname: string): string | null {
+  const normalized = normalizePathname(pathname)
+  if (normalized.startsWith('/admin/store-requests/')) return '/admin/store-requests'
+  if (normalized.startsWith('/admin/stores/')) return '/admin/stores'
+  if (normalized.startsWith('/admin/products/')) return '/admin/products'
+  if (normalized.startsWith('/admin/orders/')) return '/admin/orders'
+  if (normalized.startsWith('/admin/customers/')) return '/admin/customers'
+  return null
 }
 
 function formatTodayPersianDate(): string {
@@ -251,6 +271,7 @@ function AdminSessionAction({ onNavigate }: { onNavigate?: () => void }) {
 
 export default function AdminLayout() {
   const { pathname } = useLocation()
+  const backTo = getAdminBackTo(pathname)
   const pageTitle = getAdminPageTitle(pathname)
   const todayDate = formatTodayPersianDate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -297,7 +318,7 @@ export default function AdminLayout() {
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center border-b border-border-default bg-background px-4 lg:hidden">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border-default bg-background px-4 lg:hidden">
           <div className="flex items-center gap-3">
             <button
               ref={menuButtonRef}
@@ -311,13 +332,22 @@ export default function AdminLayout() {
             </button>
             <span className="text-title-md text-primary">{pageTitle}</span>
           </div>
+          {backTo && (
+            <Link
+              to={backTo}
+              aria-label="بازگشت"
+              className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary transition-colors hover:bg-surface-secondary"
+            >
+              <ArrowRight className="size-5" strokeWidth={1.75} />
+            </Link>
+          )}
         </header>
 
         <header className="hidden h-16 shrink-0 border-b border-border-default bg-background lg:block">
           <div className="mx-auto flex h-full w-full max-w-[1180px] items-center justify-between px-8">
             <span className="text-title-md text-primary">{pageTitle}</span>
 
-            <div className="flex items-center gap-8">
+            <div className="flex items-center gap-6">
               <time className="text-caption font-normal text-text-secondary">{todayDate}</time>
 
               <div className="flex items-center gap-3">
@@ -332,6 +362,16 @@ export default function AdminLayout() {
                   ت
                 </span>
               </div>
+
+              {backTo && (
+                <Link
+                  to={backTo}
+                  aria-label="بازگشت"
+                  className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary transition-colors hover:bg-surface-secondary"
+                >
+                  <ArrowRight className="size-6" strokeWidth={1.75} />
+                </Link>
+              )}
             </div>
           </div>
         </header>

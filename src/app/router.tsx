@@ -25,6 +25,14 @@ import AdminComingSoonPage from '@/pages/admin/ComingSoonPage'
 import AdminLoginPage from '@/pages/admin/LoginPage'
 import VendorListPage from '@/pages/admin/VendorListPage'
 import VendorReviewPage from '@/pages/admin/VendorReviewPage'
+import ManagedStoresPage from '@/pages/admin/ManagedStoresPage'
+import StoreDetailsPage from '@/pages/admin/StoreDetailsPage'
+import AdminProductsPage from '@/pages/admin/ProductsPage'
+import AdminProductDetailsPage from '@/pages/admin/ProductDetailsPage'
+import AdminOrdersPage from '@/pages/admin/OrdersPage'
+import AdminOrderDetailsPage from '@/pages/admin/OrderDetailsPage'
+import AdminCustomersPage from '@/pages/admin/CustomersPage'
+import AdminCustomerDetailsPage from '@/pages/admin/CustomerDetailsPage'
 import AdminSupportPage from '@/pages/admin/SupportPage'
 import AdminSettingsPage from '@/pages/admin/SettingsPage'
 import MapPage from '@/pages/MapPage'
@@ -171,31 +179,55 @@ export const router = createBrowserRouter([
       },
       {
         path: 'stores',
-        element: <VendorListPage key="stores" mode="stores" />,
+        element: <ManagedStoresPage />,
         handle: { title: 'فروشگاه‌ها' },
       },
       {
         path: 'stores/:vendorId',
-        element: <VendorReviewPage key="store-details" mode="stores" />,
+        element: <StoreDetailsPage />,
         handle: {
-          title: 'جزئیات فروشگاه',
+          title: 'مشخصات فروشگاه',
           backTo: '/admin/stores',
         },
       },
       {
         path: 'customers',
-        element: <AdminComingSoonPage title="مشتریان" />,
+        element: <AdminCustomersPage />,
         handle: { title: 'مشتریان' },
       },
       {
+        path: 'customers/:customerId',
+        element: <AdminCustomerDetailsPage />,
+        handle: {
+          title: 'مشخصات مشتری',
+          backTo: '/admin/customers',
+        },
+      },
+      {
         path: 'products',
-        element: <AdminComingSoonPage title="محصولات" />,
+        element: <AdminProductsPage />,
         handle: { title: 'محصولات' },
       },
       {
+        path: 'products/:offerId',
+        element: <AdminProductDetailsPage />,
+        handle: {
+          title: 'جزئیات محصول',
+          backTo: '/admin/products',
+        },
+      },
+      {
         path: 'orders',
-        element: <AdminComingSoonPage title="سفارشات" />,
+        element: <AdminOrdersPage />,
         handle: { title: 'سفارشات' },
+      },
+      {
+        path: 'orders/:reservationId',
+        element: <AdminOrderDetailsPage />,
+        handle: {
+          title: 'جزئیات سفارش',
+          backTo: '/admin/orders',
+        },
       },
       {
         path: 'finance',
