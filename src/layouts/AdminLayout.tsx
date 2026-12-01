@@ -108,7 +108,16 @@ function getAdminPageTitle(pathname: string): string {
     return 'بررسی درخواست'
   }
   if (normalizedPathname.startsWith('/admin/stores/')) {
-    return 'جزئیات فروشگاه'
+    return 'مشخصات فروشگاه'
+  }
+  if (normalizedPathname.startsWith('/admin/products/')) {
+    return 'جزئیات محصول'
+  }
+  if (normalizedPathname.startsWith('/admin/orders/')) {
+    return 'جزئیات سفارش'
+  }
+  if (normalizedPathname.startsWith('/admin/customers/')) {
+    return 'مشخصات مشتری'
   }
   if (normalizedPathname.startsWith('/admin/finance')) {
     const section = normalizedPathname.split('/')[3]

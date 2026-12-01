@@ -27,6 +27,10 @@ import VendorListPage from '@/pages/admin/VendorListPage'
 import VendorReviewPage from '@/pages/admin/VendorReviewPage'
 import ManagedStoresPage from '@/pages/admin/ManagedStoresPage'
 import StoreDetailsPage from '@/pages/admin/StoreDetailsPage'
+import AdminProductsPage from '@/pages/admin/ProductsPage'
+import AdminProductDetailsPage from '@/pages/admin/ProductDetailsPage'
+import AdminOrdersPage from '@/pages/admin/OrdersPage'
+import AdminOrderDetailsPage from '@/pages/admin/OrderDetailsPage'
 import MapPage from '@/pages/MapPage'
 import SearchResultsPage from '@/pages/SearchResultsPage'
 import OfferCollectionPage from '@/pages/OfferCollectionPage'
@@ -189,13 +193,29 @@ export const router = createBrowserRouter([
       },
       {
         path: 'products',
-        element: <AdminComingSoonPage title="محصولات" />,
+        element: <AdminProductsPage />,
         handle: { title: 'محصولات' },
       },
       {
+        path: 'products/:offerId',
+        element: <AdminProductDetailsPage />,
+        handle: {
+          title: 'جزئیات محصول',
+          backTo: '/admin/products',
+        },
+      },
+      {
         path: 'orders',
-        element: <AdminComingSoonPage title="سفارشات" />,
+        element: <AdminOrdersPage />,
         handle: { title: 'سفارشات' },
+      },
+      {
+        path: 'orders/:reservationId',
+        element: <AdminOrderDetailsPage />,
+        handle: {
+          title: 'جزئیات سفارش',
+          backTo: '/admin/orders',
+        },
       },
       {
         path: 'finance',
