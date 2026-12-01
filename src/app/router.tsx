@@ -25,6 +25,8 @@ import AdminComingSoonPage from '@/pages/admin/ComingSoonPage'
 import AdminLoginPage from '@/pages/admin/LoginPage'
 import VendorListPage from '@/pages/admin/VendorListPage'
 import VendorReviewPage from '@/pages/admin/VendorReviewPage'
+import AdminSupportPage from '@/pages/admin/SupportPage'
+import AdminSettingsPage from '@/pages/admin/SettingsPage'
 import MapPage from '@/pages/MapPage'
 import SearchResultsPage from '@/pages/SearchResultsPage'
 import OfferCollectionPage from '@/pages/OfferCollectionPage'
@@ -207,12 +209,12 @@ export const router = createBrowserRouter([
       },
       {
         path: 'support',
-        element: <AdminComingSoonPage title="پشتیبانی" />,
+        element: <AdminSupportPage />,
         handle: { title: 'پشتیبانی' },
       },
       {
         path: 'settings',
-        element: <AdminComingSoonPage title="تنظیمات" />,
+        element: <AdminSettingsPage />,
         handle: { title: 'تنظیمات' },
       },
     ],
