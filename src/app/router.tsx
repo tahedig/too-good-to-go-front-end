@@ -31,6 +31,8 @@ import AdminProductsPage from '@/pages/admin/ProductsPage'
 import AdminProductDetailsPage from '@/pages/admin/ProductDetailsPage'
 import AdminOrdersPage from '@/pages/admin/OrdersPage'
 import AdminOrderDetailsPage from '@/pages/admin/OrderDetailsPage'
+import AdminCustomersPage from '@/pages/admin/CustomersPage'
+import AdminCustomerDetailsPage from '@/pages/admin/CustomerDetailsPage'
 import MapPage from '@/pages/MapPage'
 import SearchResultsPage from '@/pages/SearchResultsPage'
 import OfferCollectionPage from '@/pages/OfferCollectionPage'
@@ -188,8 +190,16 @@ export const router = createBrowserRouter([
       },
       {
         path: 'customers',
-        element: <AdminComingSoonPage title="مشتریان" />,
+        element: <AdminCustomersPage />,
         handle: { title: 'مشتریان' },
+      },
+      {
+        path: 'customers/:customerId',
+        element: <AdminCustomerDetailsPage />,
+        handle: {
+          title: 'مشخصات مشتری',
+          backTo: '/admin/customers',
+        },
       },
       {
         path: 'products',
