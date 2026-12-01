@@ -43,6 +43,37 @@ export type PreviewOrder = {
   statusLabel: string
 }
 
+export type PreviewCustomer = {
+  id: string
+  name: string
+  phone: string
+  registeredAt: string
+  isActive: boolean
+  activeReservations: number
+  reservationValue: number
+}
+
+export const PREVIEW_CUSTOMERS: PreviewCustomer[] = [
+  {
+    id: 'cust-1',
+    name: 'نگار محمدی',
+    phone: '09357642186',
+    registeredAt: '۲۵ مهر ۱۴۰۵',
+    isActive: true,
+    activeReservations: 1,
+    reservationValue: 80000,
+  },
+  {
+    id: 'cust-2',
+    name: 'لیلا علیزاده',
+    phone: '09123456789',
+    registeredAt: '۲۵ مهر ۱۴۰۵',
+    isActive: true,
+    activeReservations: 1,
+    reservationValue: 40000,
+  },
+]
+
 export const PREVIEW_PRODUCTS: PreviewProduct[] = [
   {
     id: 'offer-1',
