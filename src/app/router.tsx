@@ -33,6 +33,7 @@ import AdminOrdersPage from '@/pages/admin/OrdersPage'
 import AdminOrderDetailsPage from '@/pages/admin/OrderDetailsPage'
 import AdminCustomersPage from '@/pages/admin/CustomersPage'
 import AdminCustomerDetailsPage from '@/pages/admin/CustomerDetailsPage'
+import AdminFinancePage, { type AdminFinanceSection } from '@/pages/admin/FinancePage'
 import MapPage from '@/pages/MapPage'
 import SearchResultsPage from '@/pages/SearchResultsPage'
 import OfferCollectionPage from '@/pages/OfferCollectionPage'
@@ -229,13 +230,28 @@ export const router = createBrowserRouter([
       },
       {
         path: 'finance',
-        element: <AdminComingSoonPage title="مالی" />,
-        handle: { title: 'مالی' },
-      },
-      {
-        path: 'finance/:section',
-        element: <AdminComingSoonPage title="مالی" />,
-        handle: { title: 'مالی' },
+        children: [
+          {
+            index: true,
+            loader: ({ request }) =>
+              replace(`/admin/finance/overview${new URL(request.url).search}`),
+          },
+          ...(
+            [
+              'overview',
+              'plans',
+              'commission',
+              'subscriptions',
+              'transactions',
+              'settlements',
+              'reports',
+            ] as AdminFinanceSection[]
+          ).map((section) => ({
+            path: section,
+            element: <AdminFinancePage section={section} />,
+            handle: { title: 'مالی' },
+          })),
+        ],
       },
       {
         path: 'support',
