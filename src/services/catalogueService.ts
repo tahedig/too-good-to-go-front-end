@@ -5,6 +5,7 @@ import type {
   CatalogueOfferCardDto,
   CatalogueOfferDetailDto,
   CatalogueOfferListDto,
+  CatalogueSort,
   DiscoveryLocationDto,
   FavoriteOfferResponseDto,
   HomeCategoriesResponseDto,
@@ -29,7 +30,8 @@ export type CatalogueSearchParams = {
   excludeAllergens?: string[]
   location?: DiscoveryLocation
   radiusKm?: number
-  sort?: 'nearest' | 'price_asc' | 'price_desc' | 'newest'
+  sort?: CatalogueSort
+  cursor?: string
   limit?: number
 }
 
@@ -96,11 +98,12 @@ function makeSearchParams(params: CatalogueSearchParams) {
     search.set('radius_km', String(params.radiusKm))
   }
   if (params.sort) search.set('sort', params.sort)
+  if (params.cursor) search.set('cursor', params.cursor)
   search.set('limit', String(params.limit ?? 50))
   return search
 }
 
-async function getAllOfferPages(path: string, query: URLSearchParams) {
+async function getAllOfferPages(path: string, query: URLSearchParams, signal?: AbortSignal) {
   const items: CatalogueOfferCardDto[] = []
   const seenCursors = new Set<string>()
   let cursor: string | undefined
@@ -108,7 +111,7 @@ async function getAllOfferPages(path: string, query: URLSearchParams) {
   do {
     const pageQuery = new URLSearchParams(query)
     if (cursor) pageQuery.set('cursor', cursor)
-    const page = await apiRequest<CatalogueOfferListDto>(`${path}?${pageQuery}`)
+    const page = await apiRequest<CatalogueOfferListDto>(`${path}?${pageQuery}`, { signal })
     items.push(...page.items)
 
     const nextCursor = page.has_more ? page.next_cursor : undefined
@@ -173,8 +176,8 @@ export const catalogueService = {
     return response.items
   },
 
-  getFilters() {
-    return apiRequest<CatalogueFilters>('/offers/filters')
+  getFilters(signal?: AbortSignal) {
+    return apiRequest<CatalogueFilters>('/offers/filters', { signal })
   },
 
   async getHomeSections(location?: DiscoveryLocation): Promise<DiscoverySection[]> {
@@ -215,10 +218,28 @@ export const catalogueService = {
     return mapOfferList({ items, has_more: false })
   },
 
-  async search(params: CatalogueSearchParams, categories: CatalogueFilters['categories'] = []) {
+  async search(
+    params: CatalogueSearchParams,
+    categories: CatalogueFilters['categories'] = [],
+    signal?: AbortSignal,
+  ) {
     const query = makeSearchParams(params)
-    const items = await getAllOfferPages('/offers', query)
+    const items = await getAllOfferPages('/offers', query, signal)
     return mapOfferList({ items, has_more: false }, categories)
+  },
+
+  async searchPage(
+    params: CatalogueSearchParams,
+    categories: CatalogueFilters['categories'] = [],
+    signal?: AbortSignal,
+  ): Promise<{ items: DiscoveryOffer[]; hasMore: boolean; nextCursor?: string }> {
+    const query = makeSearchParams(params)
+    const page = await apiRequest<CatalogueOfferListDto>(`/offers?${query}`, { signal })
+    return {
+      items: mapOfferList(page, categories),
+      hasMore: page.has_more,
+      nextCursor: page.next_cursor,
+    }
   },
 
   async getFavorites(location?: DiscoveryLocation) {
@@ -231,16 +252,27 @@ export const catalogueService = {
     return mapOfferList({ items, has_more: false })
   },
 
-  async getStoreOffers(id: string, location?: DiscoveryLocation) {
+  async getStoreOffers(
+    id: string,
+    location?: DiscoveryLocation,
+    options?: { q?: string; sort?: CatalogueSort; cursor?: string; signal?: AbortSignal },
+  ) {
     const query = new URLSearchParams({
       limit: '50',
-      sort: location ? 'nearest' : 'newest',
     })
+    if (options?.q?.trim()) query.set('q', options.q.trim())
+    if (options?.sort) query.set('sort', options.sort)
+    else if (!options?.q?.trim()) query.set('sort', location ? 'nearest' : 'newest')
+    if (options?.cursor) query.set('cursor', options.cursor)
     if (location) {
       query.set('lat', String(location.latitude))
       query.set('lng', String(location.longitude))
     }
-    const items = await getAllOfferPages(`/stores/${encodeURIComponent(id)}/offers`, query)
+    const items = await getAllOfferPages(
+      `/stores/${encodeURIComponent(id)}/offers`,
+      query,
+      options?.signal,
+    )
     return mapOfferList({ items, has_more: false })
   },
 

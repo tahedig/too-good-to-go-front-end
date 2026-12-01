@@ -60,7 +60,7 @@ export type FilterOptionDto = {
   label: string
 }
 
-export type CatalogueSort = 'nearest' | 'price_asc' | 'price_desc' | 'newest'
+export type CatalogueSort = 'relevance' | 'nearest' | 'price_asc' | 'price_desc' | 'newest'
 
 export type CatalogueFiltersResponseDto = {
   kinds: FilterOptionDto[]
