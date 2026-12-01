@@ -25,6 +25,8 @@ import AdminComingSoonPage from '@/pages/admin/ComingSoonPage'
 import AdminLoginPage from '@/pages/admin/LoginPage'
 import VendorListPage from '@/pages/admin/VendorListPage'
 import VendorReviewPage from '@/pages/admin/VendorReviewPage'
+import ManagedStoresPage from '@/pages/admin/ManagedStoresPage'
+import StoreDetailsPage from '@/pages/admin/StoreDetailsPage'
 import MapPage from '@/pages/MapPage'
 import SearchResultsPage from '@/pages/SearchResultsPage'
 import OfferCollectionPage from '@/pages/OfferCollectionPage'
@@ -169,14 +171,14 @@ export const router = createBrowserRouter([
       },
       {
         path: 'stores',
-        element: <VendorListPage key="stores" mode="stores" />,
+        element: <ManagedStoresPage />,
         handle: { title: 'فروشگاه‌ها' },
       },
       {
         path: 'stores/:vendorId',
-        element: <VendorReviewPage key="store-details" mode="stores" />,
+        element: <StoreDetailsPage />,
         handle: {
-          title: 'جزئیات فروشگاه',
+          title: 'مشخصات فروشگاه',
           backTo: '/admin/stores',
         },
       },
