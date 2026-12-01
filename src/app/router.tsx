@@ -21,7 +21,6 @@ import VendorLoginPage from '@/pages/vendor/LoginPage'
 import VendorFinancePage from '@/pages/vendor/FinancePage'
 import { FINANCE_ITEMS } from '@/features/vendor-finance/navigation'
 import AdminDashboardPage from '@/pages/admin/DashboardPage'
-import AdminComingSoonPage from '@/pages/admin/ComingSoonPage'
 import AdminLoginPage from '@/pages/admin/LoginPage'
 import VendorListPage from '@/pages/admin/VendorListPage'
 import VendorReviewPage from '@/pages/admin/VendorReviewPage'
@@ -34,6 +33,8 @@ import AdminOrderDetailsPage from '@/pages/admin/OrderDetailsPage'
 import AdminCustomersPage from '@/pages/admin/CustomersPage'
 import AdminCustomerDetailsPage from '@/pages/admin/CustomerDetailsPage'
 import AdminFinancePage, { type AdminFinanceSection } from '@/pages/admin/FinancePage'
+import AdminSupportPage from '@/pages/admin/SupportPage'
+import AdminSettingsPage from '@/pages/admin/SettingsPage'
 import MapPage from '@/pages/MapPage'
 import SearchResultsPage from '@/pages/SearchResultsPage'
 import OfferCollectionPage from '@/pages/OfferCollectionPage'
@@ -255,12 +256,12 @@ export const router = createBrowserRouter([
       },
       {
         path: 'support',
-        element: <AdminComingSoonPage title="پشتیبانی" />,
+        element: <AdminSupportPage />,
         handle: { title: 'پشتیبانی' },
       },
       {
         path: 'settings',
-        element: <AdminComingSoonPage title="تنظیمات" />,
+        element: <AdminSettingsPage />,
         handle: { title: 'تنظیمات' },
       },
     ],
