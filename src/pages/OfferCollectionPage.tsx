@@ -54,38 +54,15 @@ function OptionChip({
 
 function CollectionHeader({ title }: { title: string }) {
   return (
-    <header className="border-b border-border-default">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:h-20 sm:px-8 lg:px-20">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-          <Link
-            to="/"
-            aria-label="بازگشت به اکتشاف"
-            className="grid size-11 shrink-0 place-items-center rounded-md text-primary hover:bg-surface-secondary"
-          >
-            <ArrowRight strokeWidth={1.75} />
-          </Link>
-          <Link
-            to="/map"
-            className="hidden items-center gap-2 text-body-md text-text-secondary sm:inline-flex"
-          >
-            <MapPin className="size-5 text-primary" strokeWidth={1.75} />
-            انتخاب محدوده
-          </Link>
-          <h1 className="truncate text-title-sm text-primary sm:hidden">{title}</h1>
-        </div>
-
-        <Link to="/" className="shrink-0 text-title-lg font-bold text-primary sm:text-title-xl">
+    <>
+      <div className="flex items-center justify-between gap-4 px-4 pb-4 pt-4 sm:hidden">
+        {/* Right (start in RTL): brand */}
+        <Link to="/" className="text-title-lg font-bold text-primary">
           ته‌دیگ
         </Link>
 
-        <div className="flex items-center gap-2">
-          <Link
-            to="/map"
-            className="hidden min-h-11 items-center gap-2 rounded-md px-3 text-label-md text-primary hover:bg-surface-secondary sm:inline-flex"
-          >
-            <MapPin className="size-5" strokeWidth={1.75} />
-            نقشه
-          </Link>
+        {/* Left (end in RTL): account icon + location grouped, icon to the right of location */}
+        <div className="flex items-center gap-3">
           <Link
             to="/profile"
             aria-label="پروفایل"
@@ -93,9 +70,42 @@ function CollectionHeader({ title }: { title: string }) {
           >
             <UserRound strokeWidth={1.75} />
           </Link>
+          <Link
+            to="/map"
+            className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-label-md text-primary hover:bg-surface-secondary"
+            aria-label="انتخاب محدوده"
+          >
+            <MapPin className="size-6" strokeWidth={1.75} />
+            انتخاب محدوده
+          </Link>
         </div>
       </div>
-    </header>
+
+      <header className="hidden h-20 items-center justify-between border-b border-border-default px-8 sm:flex">
+        {/* Right (start in RTL): brand */}
+        <Link to="/" className="text-title-xl font-bold text-primary">
+          ته‌دیگ
+        </Link>
+
+        {/* Left (end in RTL): account icon + location grouped, icon to the right of location */}
+        <div className="flex items-center gap-3">
+          <Link
+            to="/profile"
+            aria-label="پروفایل"
+            className="grid size-11 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
+          >
+            <UserRound strokeWidth={1.75} />
+          </Link>
+          <Link
+            to="/map"
+            className="flex min-h-11 items-center gap-2 px-2 text-body-md text-primary"
+          >
+            <MapPin className="size-6" strokeWidth={1.75} />
+            انتخاب محدوده
+          </Link>
+        </div>
+      </header>
+    </>
   )
 }
 
@@ -382,7 +392,9 @@ function CollectionContent({ collection }: { collection: CollectionConfig }) {
                   <FoodListingCard
                     key={offer.id}
                     {...offer}
-                    renderLink={(props) => <Link to={`/products/${encodeURIComponent(offer.id)}`} {...props} />}
+                    renderLink={(props) => (
+                      <Link to={`/products/${encodeURIComponent(offer.id)}`} {...props} />
+                    )}
                     headingLevel={2}
                     saved={savedOffers[offer.id] ?? offer.isFavorite}
                     onSaveChange={(saved) => void updateSaved(offer.id, saved)}
