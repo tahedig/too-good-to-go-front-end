@@ -21,7 +21,8 @@ import type { DiscoveryOffer } from '@/types/discoveryTypes'
 import type { CatalogueSort } from '@/types/catalogueTypes'
 import { formatPrice } from '@/lib/format'
 
-const sortValues: CatalogueSort[] = ['nearest', 'price_asc', 'price_desc', 'newest']
+const DEBOUNCE_MS = 350
+const sortValues: CatalogueSort[] = ['relevance', 'nearest', 'price_asc', 'price_desc', 'newest']
 
 function isSortOrder(value: string | null): value is CatalogueSort {
   return sortValues.some((option) => option === value)
@@ -56,6 +57,7 @@ function formatHour(hour: number): string {
 function readFilters(
   params: URLSearchParams,
   defaults: DiscoveryFilters = defaultFilters,
+  hasQuery = false,
 ): DiscoveryFilters {
   const category = params.get('category')
   const sort = params.get('sort')
@@ -67,10 +69,17 @@ function readFilters(
   }
   const minPrice = numberParam('minPrice', defaults.minPrice, 0, defaults.maxPrice)
   const startHour = numberParam('start', defaults.startHour, 7, 22)
+  const resolvedSort: CatalogueSort = isSortOrder(sort)
+    ? !hasQuery && sort === 'relevance'
+      ? defaults.sort
+      : sort
+    : hasQuery
+      ? 'relevance'
+      : defaults.sort
 
   return {
     category: category ?? defaults.category,
-    sort: isSortOrder(sort) ? sort : defaults.sort,
+    sort: resolvedSort,
     minPrice,
     maxPrice: Math.max(
       minPrice,
@@ -185,11 +194,15 @@ function ActiveFilter({ label, onClear }: { label: string; onClear: () => void }
 
 function EmptyResults({
   query,
+  hasActiveFilters,
   onClear,
+  onClearQuery,
   onOpenFilters,
 }: {
   query: string
+  hasActiveFilters: boolean
   onClear: () => void
+  onClearQuery: () => void
   onOpenFilters: () => void
 }) {
   return (
@@ -201,14 +214,20 @@ function EmptyResults({
         <h2 className="text-title-md text-primary">پیشنهادی پیدا نشد</h2>
         <p className="text-body-md text-text-secondary">
           {query.trim()
-            ? `برای «${query.trim()}» نتیجه‌ای نداریم.`
-            : 'با این فیلترها پیشنهادی پیدا نشد.'}{' '}
-          فاصله یا فیلترها را تغییر بده و دوباره جستجو کن.
+            ? `برای «${query.trim()}» نتیجه‌ای پیدا نشد. کلمات کلیدی کلی‌تری امتحان کنید${hasActiveFilters ? ' یا فیلترهای فعال را پاک کنید.' : '.'}`
+            : 'با این فیلترها پیشنهادی پیدا نشد. فیلترهای فعال را پاک کنید یا محدوده جستجو را گسترده‌تر کنید.'}
         </p>
         <div className="flex flex-col justify-center gap-3 sm:flex-row">
-          <Button variant="primary" onClick={onClear}>
-            پاک کردن فیلترها
-          </Button>
+          {(hasActiveFilters || query.trim()) && (
+            <Button variant="primary" onClick={onClear}>
+              پاک کردن فیلترها
+            </Button>
+          )}
+          {query.trim() && (
+            <Button variant="secondary" onClick={onClearQuery}>
+              حذف عبارت جستجو
+            </Button>
+          )}
           <Button variant="secondary" onClick={onOpenFilters}>
             تغییر فاصله جستجو
           </Button>
@@ -241,7 +260,9 @@ function NetworkError({ onRetry, message }: { onRetry: () => void; message: stri
 
 export default function SearchResultsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const query = searchParams.get('q') ?? ''
+  const query = (searchParams.get('q') ?? '').trim()
+  const [searchInput, setSearchInput] = useState(() => searchParams.get('q') ?? '')
+  const [userPickedSort, setUserPickedSort] = useState(() => isSortOrder(searchParams.get('sort')))
   const [filterData, setFilterData] = useState<CatalogueFilters>()
   const [location] = useState(() => catalogueService.getLocation())
   const defaults = useMemo(
@@ -253,15 +274,26 @@ export default function SearchResultsPage() {
     }),
     [filterData, location],
   )
-  const filters = useMemo(() => readFilters(searchParams, defaults), [defaults, searchParams])
+  const filters = useMemo(
+    () => readFilters(searchParams, defaults, Boolean(query)),
+    [defaults, query, searchParams],
+  )
   const [draftFilters, setDraftFilters] = useState(defaultFilters)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [offers, setOffers] = useState<DiscoveryOffer[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [nextCursor, setNextCursor] = useState<string | undefined>(undefined)
+  const [pagination, setPagination] = useState<{ filterKey: string; cursor?: string }>({
+    filterKey: '',
+    cursor: undefined,
+  })
   const [savedOffers, setSavedOffers] = useState<Record<string, boolean>>({})
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [favoriteError, setFavoriteError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const isDebouncing = searchInput.trim() !== query
   const categories = useMemo(
     () => ['همه', ...(filterData?.categories.map((category) => category.name) ?? [])],
     [filterData],
@@ -273,48 +305,92 @@ export default function SearchResultsPage() {
     10000,
   )
   const sortOptions =
-    filterData?.sort_options.filter((option) => location || option.value !== 'nearest') ?? []
+    filterData?.sort_options.filter(
+      (option) => (location || option.value !== 'nearest') && (query || option.value !== 'relevance'),
+    ) ?? []
   const activeAllergens = allergenOptions.filter((option) =>
     filters.excludedAllergens.includes(option.value),
   )
 
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
     catalogueService
-      .getFilters()
+      .getFilters(controller.signal)
       .then((data) => {
-        if (active) setFilterData(data)
+        setFilterData(data)
       })
       .catch((error: unknown) => {
-        if (active) {
-          setLoadError(error instanceof Error ? error.message : 'دریافت فیلترها ناموفق بود.')
-          setLoading(false)
-        }
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        setLoadError(error instanceof Error ? error.message : 'دریافت فیلترها ناموفق بود.')
+        setLoading(false)
       })
     return () => {
-      active = false
+      controller.abort()
     }
   }, [reloadKey])
 
+  // Debounce search input by 350ms before committing q to the URL and querying GET /offers.
+  useEffect(() => {
+    const trimmed = searchInput.trim()
+    if (trimmed === query) return
+
+    const timer = window.setTimeout(() => {
+      setPagination({ filterKey: '', cursor: undefined })
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          if (trimmed) {
+            next.set('q', trimmed)
+            if (!userPickedSort) next.delete('sort')
+          } else {
+            next.delete('q')
+            if (current.get('sort') === 'relevance' || !userPickedSort) {
+              next.delete('sort')
+              setUserPickedSort(false)
+            }
+          }
+          return next
+        },
+        { replace: true },
+      )
+    }, DEBOUNCE_MS)
+
+    return () => window.clearTimeout(timer)
+  }, [query, searchInput, setSearchParams, userPickedSort])
+
+  const filterKey = useMemo(
+    () => JSON.stringify({ q: query, filters }),
+    [filters, query],
+  )
+  const activeCursor = pagination.filterKey === filterKey ? pagination.cursor : undefined
+
   useEffect(() => {
     if (!filterData) return
-    let active = true
+    const controller = new AbortController()
+    const isNextPage = Boolean(activeCursor)
     void Promise.resolve()
       .then(() => {
-        if (!active) return undefined
-        setLoading(true)
+        if (controller.signal.aborted) return undefined
+        if (isNextPage) setLoadingMore(true)
+        else setLoading(true)
         setLoadError('')
         const categoryId =
           filters.category === 'همه'
             ? undefined
             : filterData.categories.find((category) => category.name === filters.category)?.id
-        const sort = filters.sort === 'nearest' && !location ? 'newest' : filters.sort
+        // When q is non-empty and user hasn't picked another sort, omit sort so backend defaults to relevance.
+        const sort: CatalogueSort | undefined =
+          query && !userPickedSort && filters.sort === 'relevance'
+            ? undefined
+            : filters.sort === 'nearest' && !location
+              ? 'newest'
+              : filters.sort
         const supportedAllergens = filters.excludedAllergens.filter((allergen) =>
           filterData.allergens.some((option) => option.value === allergen),
         )
-        return catalogueService.search(
+        return catalogueService.searchPage(
           {
-            q: query,
+            q: query || undefined,
             categoryIds: categoryId === undefined ? undefined : [categoryId],
             priceMin: filters.minPrice,
             priceMax: filters.maxPrice,
@@ -324,38 +400,43 @@ export default function SearchResultsPage() {
             location,
             radiusKm: location ? filters.maxDistance : undefined,
             sort,
-            limit: 50,
+            cursor: activeCursor,
+            limit: 20,
           },
           filterData.categories,
+          controller.signal,
         )
       })
-      .then((nextOffers) => {
-        if (!active || !nextOffers) return
-        setOffers(nextOffers)
-        setSavedOffers(Object.fromEntries(nextOffers.map((offer) => [offer.id, offer.isFavorite])))
+      .then((page) => {
+        if (controller.signal.aborted || !page) return
+        setOffers((prev) => (isNextPage ? [...prev, ...page.items] : page.items))
+        setHasMore(page.hasMore)
+        setNextCursor(page.nextCursor)
+        setSavedOffers((prev) => ({
+          ...(isNextPage ? prev : {}),
+          ...Object.fromEntries(page.items.map((offer) => [offer.id, offer.isFavorite])),
+        }))
       })
       .catch((error: unknown) => {
-        if (active)
-          setLoadError(error instanceof Error ? error.message : 'دریافت پیشنهادها ناموفق بود.')
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        setLoadError(error instanceof Error ? error.message : 'دریافت پیشنهادها ناموفق بود.')
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+          setLoadingMore(false)
+        }
       })
     return () => {
-      active = false
+      controller.abort()
     }
-  }, [filterData, filters, location, query, reloadKey])
+  }, [activeCursor, filterData, filters, location, query, reloadKey, userPickedSort])
 
   const results = offers
 
-  function updateQuery(value: string) {
-    const next = new URLSearchParams(searchParams)
-    if (value.trim()) next.set('q', value)
-    else next.delete('q')
-    setSearchParams(next, { replace: true })
-  }
-
-  function updateFilters(nextFilters: DiscoveryFilters) {
+  function updateFilters(nextFilters: DiscoveryFilters, explicitSort?: boolean) {
+    if (explicitSort !== undefined) setUserPickedSort(explicitSort)
+    setPagination({ filterKey: '', cursor: undefined })
     setSearchParams(writeFilters(searchParams, nextFilters, defaults), { replace: true })
   }
 
@@ -363,8 +444,28 @@ export default function SearchResultsPage() {
     setDraftFilters((current) => ({ ...current, ...patch }))
   }
 
+  function clearQuery() {
+    setSearchInput('')
+    setPagination({ filterKey: '', cursor: undefined })
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete('q')
+        if (current.get('sort') === 'relevance' || !userPickedSort) {
+          next.delete('sort')
+          setUserPickedSort(false)
+        }
+        return next
+      },
+      { replace: true },
+    )
+  }
+
   function clearAllFilters() {
     setDraftFilters(defaults)
+    setSearchInput('')
+    setUserPickedSort(false)
+    setPagination({ filterKey: '', cursor: undefined })
     const next = writeFilters(searchParams, defaults, defaults)
     next.delete('q')
     setSearchParams(next, { replace: true })
@@ -418,13 +519,27 @@ export default function SearchResultsPage() {
             className="flex items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault()
+              const trimmed = searchInput.trim()
+              if (trimmed !== query) {
+                setPagination({ filterKey: '', cursor: undefined })
+                setSearchParams(
+                  (current) => {
+                    const next = new URLSearchParams(current)
+                    if (trimmed) next.set('q', trimmed)
+                    else next.delete('q')
+                    return next
+                  },
+                  { replace: true },
+                )
+              }
             }}
           >
             <SearchField
               label="جستجوی پیشنهادها"
               placeholder="جستجوی غذا یا فروشگاه محلی"
-              value={query}
-              onChange={(event) => updateQuery(event.target.value)}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              onClear={clearQuery}
               className="min-w-0 flex-1"
             />
             <Button
@@ -551,7 +666,7 @@ export default function SearchResultsPage() {
               value={filters.sort === 'nearest' && !location ? 'newest' : filters.sort}
               onChange={(event) => {
                 if (isSortOrder(event.target.value)) {
-                  updateFilters({ ...filters, sort: event.target.value })
+                  updateFilters({ ...filters, sort: event.target.value }, true)
                 }
               }}
               className="h-11 appearance-none rounded-md border border-border-input bg-surface pr-3 pl-10 text-body-md text-primary"
@@ -581,7 +696,7 @@ export default function SearchResultsPage() {
         ) : (
           <>
             {favoriteError && <InlineAlert tone="error">{favoriteError}</InlineAlert>}
-            {loading ? (
+            {loading && results.length === 0 ? (
               <div
                 aria-label="در حال بارگذاری پیشنهادها"
                 aria-busy="true"
@@ -613,7 +728,9 @@ export default function SearchResultsPage() {
             ) : (
               <EmptyResults
                 query={query}
+                hasActiveFilters={activeFilterCount > 0}
                 onClear={clearAllFilters}
+                onClearQuery={clearQuery}
                 onOpenFilters={() => {
                   setDraftFilters({ ...filters, maxDistance: 10 })
                   setFiltersOpen(true)
@@ -638,7 +755,7 @@ export default function SearchResultsPage() {
           <Button
             fullWidth
             onClick={() => {
-              updateFilters(draftFilters)
+              updateFilters(draftFilters, draftFilters.sort !== filters.sort ? true : undefined)
               setFiltersOpen(false)
             }}
           >
