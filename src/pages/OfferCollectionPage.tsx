@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { MapPin, SlidersHorizontal, UserRound } from 'lucide-react'
+import { SlidersHorizontal } from 'lucide-react'
+import { CustomerHeader } from '@/components/customer/CustomerHeader'
 import { Button } from '@/components/ui/Button'
 import { FoodListingCard } from '@/components/ui/FoodListingCard'
 import { InlineAlert } from '@/components/ui/InlineAlert'
@@ -50,63 +51,6 @@ function OptionChip({
     >
       {label}
     </button>
-  )
-}
-
-function CollectionHeader({ title }: { title: string }) {
-  return (
-    <>
-      <div className="flex items-center justify-between gap-4 px-4 pb-4 pt-4 sm:hidden">
-        {/* Right (start in RTL): brand */}
-        <Link to="/" className="text-title-lg font-bold text-primary">
-          ته‌دیگ
-        </Link>
-
-        {/* Left (end in RTL): account icon + location grouped, icon to the right of location */}
-        <div className="flex items-center gap-3">
-          <Link
-            to="/profile"
-            aria-label="پروفایل"
-            className="grid size-11 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
-          >
-            <UserRound strokeWidth={1.75} />
-          </Link>
-          <Link
-            to="/map"
-            className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-label-md text-primary hover:bg-surface-secondary"
-            aria-label="انتخاب محدوده"
-          >
-            <MapPin className="size-6" strokeWidth={1.75} />
-            انتخاب محدوده
-          </Link>
-        </div>
-      </div>
-
-      <header className="hidden h-20 items-center justify-between border-b border-border-default px-8 sm:flex">
-        {/* Right (start in RTL): brand */}
-        <Link to="/" className="text-title-xl font-bold text-primary">
-          ته‌دیگ
-        </Link>
-
-        {/* Left (end in RTL): account icon + location grouped, icon to the right of location */}
-        <div className="flex items-center gap-3">
-          <Link
-            to="/profile"
-            aria-label="پروفایل"
-            className="grid size-11 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
-          >
-            <UserRound strokeWidth={1.75} />
-          </Link>
-          <Link
-            to="/map"
-            className="flex min-h-11 items-center gap-2 px-2 text-body-md text-primary"
-          >
-            <MapPin className="size-6" strokeWidth={1.75} />
-            انتخاب محدوده
-          </Link>
-        </div>
-      </header>
-    </>
   )
 }
 
@@ -287,9 +231,9 @@ function CollectionContent({ collection }: { collection: CollectionConfig }) {
 
   return (
     <div dir="rtl" className="min-h-screen bg-background text-text-primary">
-      <CollectionHeader title={collection.title} />
+      <CustomerHeader />
 
-      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 sm:pb-12 sm:pt-8 lg:px-8">
+      <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-0 sm:px-6 sm:pb-12 sm:pt-4 lg:px-20 lg:pt-12">
         <div className="mb-5 flex items-center gap-3">
           <h1 className="text-title-lg text-primary sm:text-title-xl">{collection.title}</h1>
         </div>

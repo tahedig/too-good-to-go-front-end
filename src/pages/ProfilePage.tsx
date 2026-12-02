@@ -141,7 +141,7 @@ export default function ProfilePage() {
 
   return (
     <CustomerProfileShell>
-      <main className="mx-auto w-full max-w-[1180px] px-4 pb-8 pt-5 sm:px-8 sm:pb-12 sm:pt-10 lg:px-20">
+      <main className="mx-auto w-full max-w-[1180px] px-4 pb-8 pt-0 sm:px-6 sm:pb-12 sm:pt-4 lg:px-20 lg:pt-12">
         {!profile && !error ? (
           <ProfileLoading />
         ) : error ? (
@@ -165,7 +165,7 @@ export default function ProfilePage() {
           </div>
         ) : profile ? (
           <>
-            <h1 className="mb-5 text-title-xl text-primary sm:mb-8 sm:text-display-xl">پروفایل</h1>
+            <h1 className="mb-6 text-title-lg text-primary sm:text-title-xl">پروفایل</h1>
             <div className="grid gap-4 lg:grid-cols-[minmax(300px,0.75fr)_minmax(0,1.25fr)] lg:gap-x-6">
               <section
                 className="rounded-lg bg-primary-subtle p-5 lg:col-start-1 lg:row-start-1"

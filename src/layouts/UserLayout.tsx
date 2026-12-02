@@ -124,9 +124,9 @@ function MobileNavigation() {
           )
         })}
       </nav>
-      <div aria-hidden="true" className="flex h-6 items-center justify-center bg-surface">
-        <span className="h-[5px] w-[134px] rounded-full bg-primary" />
-      </div>
+      {/* <div aria-hidden="true" className="flex h-6 items-center justify-center bg-surface"> */}
+        {/* <span className="h-[5px] w-[134px] rounded-full bg-primary" /> */}
+      {/* </div> */}
     </div>
   )
 }
