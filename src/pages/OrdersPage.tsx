@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Clock3, Compass, MapPin, PackageCheck, ShoppingBag, UserRound, X } from 'lucide-react'
+import { Check, Clock3, Compass, MapPin, PackageCheck, ShoppingBag, UserRound, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
@@ -307,13 +307,6 @@ export default function OrdersPage() {
       <main className="mx-auto w-full max-w-[1180px] px-4 pb-8 pt-4 sm:px-6 sm:pb-12 lg:px-20 lg:pt-8">
         <div className="mb-5 flex items-center gap-3 sm:hidden">
           <h1 className="min-w-0 flex-1 text-title-xl text-primary">سفارشات</h1>
-          <Link
-            to="/"
-            aria-label="بازگشت به اکتشاف"
-            className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
-          >
-            <ArrowRight strokeWidth={1.75} />
-          </Link>
         </div>
 
         <section aria-labelledby="orders-title">

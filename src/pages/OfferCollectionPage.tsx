@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, MapPin, SlidersHorizontal, UserRound } from 'lucide-react'
+import { MapPin, SlidersHorizontal, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { FoodListingCard } from '@/components/ui/FoodListingCard'
 import { InlineAlert } from '@/components/ui/InlineAlert'
@@ -291,13 +291,6 @@ function CollectionContent({ collection }: { collection: CollectionConfig }) {
 
       <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 sm:pb-12 sm:pt-8 lg:px-8">
         <div className="mb-5 flex items-center gap-3">
-          <Link
-            to="/"
-            aria-label="بازگشت به اکتشاف"
-            className="hidden size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary sm:grid"
-          >
-            <ArrowRight strokeWidth={1.75} />
-          </Link>
           <h1 className="text-title-lg text-primary sm:text-title-xl">{collection.title}</h1>
         </div>
 
