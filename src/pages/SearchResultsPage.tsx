@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Loader2, MapPin, Search, SlidersHorizontal, UserRound, WifiOff, X } from 'lucide-react'
+import {
+  ArrowRight,
+  ChevronDown,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+  UserRound,
+  WifiOff,
+  X,
+} from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { FoodListingCard } from '@/components/ui/FoodListingCard'
 import { Modal } from '@/components/ui/Modal'
@@ -494,18 +503,16 @@ export default function SearchResultsPage() {
       <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 pb-28 pt-5 sm:gap-8 sm:px-6 sm:pb-12 sm:pt-8 lg:px-8">
         <section className="space-y-4">
           <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <h1 className="text-title-lg text-primary sm:text-title-xl">نتایج جستجو</h1>
-              <p className="mt-1 flex items-center gap-2 text-body-md text-text-secondary">
-                <span>{results.length.toLocaleString('fa-IR')} پیشنهاد نزدیک شما</span>
-                {(isDebouncing || (loading && results.length > 0)) && (
-                  <span className="inline-flex items-center gap-1.5 text-caption text-primary">
-                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                    در حال جستجو...
-                  </span>
-                )}
-              </p>
-            </div>
+            <Link
+              to="/"
+              aria-label="بازگشت به اکتشاف"
+              className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
+            >
+              <ArrowRight strokeWidth={1.75} />
+            </Link>
+            <h1 className="min-w-0 flex-1 text-title-lg text-primary sm:text-title-xl">
+              نتایج جستجو
+            </h1>
           </div>
 
           <form
@@ -653,8 +660,7 @@ export default function SearchResultsPage() {
               'پیشنهادهای فروشگاه‌های اطراف'
             )}
           </p>
-          <label className="flex items-center gap-3 text-label-md text-primary">
-            مرتب‌سازی:
+          <div className="relative inline-flex items-center">
             <select
               aria-label="مرتب‌سازی پیشنهادها"
               value={filters.sort === 'nearest' && !location ? 'newest' : filters.sort}
@@ -663,7 +669,7 @@ export default function SearchResultsPage() {
                   updateFilters({ ...filters, sort: event.target.value }, true)
                 }
               }}
-              className="h-11 rounded-md border border-border-input bg-surface px-3 text-body-md text-primary"
+              className="h-11 appearance-none rounded-md border border-border-input bg-surface pr-3 pl-10 text-body-md text-primary"
             >
               {sortOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -671,7 +677,12 @@ export default function SearchResultsPage() {
                 </option>
               ))}
             </select>
-          </label>
+            {/* custom arrow, positioned where you want it */}
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 size-4 text-secondary"
+            />
+          </div>
         </div>
 
         {loadError ? (
@@ -696,38 +707,24 @@ export default function SearchResultsPage() {
                 ))}
               </div>
             ) : results.length > 0 ? (
-              <>
-                <div
-                  aria-label="پیشنهادهای جستجو"
-                  className={[
-                    'grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 xl:grid-cols-3 sm:gap-6',
-                    isDebouncing || loading ? 'opacity-70' : 'opacity-100',
-                  ].join(' ')}
-                >
-                  {results.map((offer) => (
-                    <FoodListingCard
-                      key={offer.id}
-                      {...offer}
-                      renderLink={(props) => <Link to={`/products/${encodeURIComponent(offer.id)}`} {...props} />}
-                      headingLevel={2}
-                      saved={savedOffers[offer.id] ?? offer.isFavorite}
-                      onSaveChange={(saved) => void updateSaved(offer.id, saved)}
-                      className="min-h-full"
-                    />
-                  ))}
-                </div>
-                {hasMore && nextCursor && (
-                  <div className="flex justify-center pt-2">
-                    <Button
-                      variant="secondary"
-                      isLoading={loadingMore}
-                      onClick={() => setPagination({ filterKey, cursor: nextCursor })}
-                    >
-                      نمایش پیشنهادهای بیشتر
-                    </Button>
-                  </div>
-                )}
-              </>
+              <div
+                aria-label="پیشنهادهای جستجو"
+                className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 sm:gap-6"
+              >
+                {results.map((offer) => (
+                  <FoodListingCard
+                    key={offer.id}
+                    {...offer}
+                    renderLink={(props) => (
+                      <Link to={`/products/${encodeURIComponent(offer.id)}`} {...props} />
+                    )}
+                    headingLevel={2}
+                    saved={savedOffers[offer.id] ?? offer.isFavorite}
+                    onSaveChange={(saved) => void updateSaved(offer.id, saved)}
+                    className="min-h-full"
+                  />
+                ))}
+              </div>
             ) : (
               <EmptyResults
                 query={query}

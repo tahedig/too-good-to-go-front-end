@@ -94,9 +94,6 @@ export default function HelpSupportPage() {
 
       <main className="mx-auto w-full max-w-[1180px]">
         <div className="flex items-center gap-3 px-4 pt-4 pb-6 sm:px-8 sm:pt-10 lg:px-12 xl:px-20">
-          <h1 className="flex-1 text-title-lg text-text-primary sm:text-title-xl">
-            راهنمایی و پشتیبانی
-          </h1>
           <ButtonLink
             to="/profile"
             variant="secondary"
@@ -106,6 +103,9 @@ export default function HelpSupportPage() {
           >
             <ArrowRight className="size-6" strokeWidth={1.75} aria-hidden="true" />
           </ButtonLink>
+          <h1 className="flex-1 text-title-lg text-text-primary sm:text-title-xl">
+            راهنمایی و پشتیبانی
+          </h1>
         </div>
 
         <div className="flex flex-col gap-6 px-4 pb-8 sm:px-8 sm:pb-12 lg:flex-row lg:items-start lg:gap-8 lg:px-12 xl:px-40">
@@ -192,7 +192,8 @@ export default function HelpSupportPage() {
 
               {submitted && (
                 <InlineAlert tone="warning">
-                  ارسال پیام به پشتیبانی هنوز فعال نشده است. پیام شما ارسال نشده و متن آن حفظ شده است.
+                  ارسال پیام به پشتیبانی هنوز فعال نشده است. پیام شما ارسال نشده و متن آن حفظ شده
+                  است.
                 </InlineAlert>
               )}
 
