@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { MapPin, UserRound } from 'lucide-react'
 import { catalogueService } from '@/services/catalogueService'

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, MapPin, UserRound } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { ArrowRight, MapPin, SlidersHorizontal, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { FoodListingCard } from '@/components/ui/FoodListingCard'
 import { InlineAlert } from '@/components/ui/InlineAlert'
+import { Modal } from '@/components/ui/Modal'
 import { SearchField } from '@/components/ui/SearchField'
 import { catalogueService } from '@/services/catalogueService'
 import type { DiscoveryOffer } from '@/types/discoveryTypes'
@@ -117,7 +118,6 @@ function CollectionFilters({
   maxDistance,
   onDistanceChange,
   categories,
-  onCategorySelect,
   hasLocation,
 }: {
   category: string
@@ -127,7 +127,6 @@ function CollectionFilters({
   maxDistance: number
   onDistanceChange: (value: number) => void
   categories: string[]
-  onCategorySelect: (value: string) => void
   hasLocation: boolean
 }) {
   return (
@@ -141,10 +140,7 @@ function CollectionFilters({
               key={option}
               label={option}
               active={category === option}
-              onClick={() => {
-                onCategoryChange(option)
-                onCategorySelect(option)
-              }}
+              onClick={() => onCategoryChange(option)}
             />
           ))}
         </div>
@@ -198,7 +194,6 @@ function CollectionFilters({
 }
 
 function CollectionContent({ collection }: { collection: CollectionConfig }) {
-  const navigate = useNavigate()
   const [hasLocation] = useState(() => Boolean(catalogueService.getLocation()))
   const [collectionOffers, setCollectionOffers] = useState<DiscoveryOffer[]>([])
   const [categories, setCategories] = useState<string[]>([])
@@ -207,6 +202,7 @@ function CollectionContent({ collection }: { collection: CollectionConfig }) {
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
   const [query, setQuery] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [category, setCategory] = useState('همه')
   const [pickupDay, setPickupDay] = useState<'all' | 'today' | 'tomorrow'>('all')
   const [maxDistance, setMaxDistance] = useState(5)
@@ -294,11 +290,11 @@ function CollectionContent({ collection }: { collection: CollectionConfig }) {
       <CollectionHeader title={collection.title} />
 
       <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 sm:pb-12 sm:pt-8 lg:px-8">
-        <div className="mb-5 hidden items-center gap-3 sm:flex">
+        <div className="mb-5 flex items-center gap-3">
           <Link
             to="/"
             aria-label="بازگشت به اکتشاف"
-            className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
+            className="hidden size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary sm:grid"
           >
             <ArrowRight strokeWidth={1.75} />
           </Link>
@@ -311,37 +307,25 @@ function CollectionContent({ collection }: { collection: CollectionConfig }) {
             placeholder="جستجوی غذا یا فروشگاه محلی"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && query.trim()) {
-                event.preventDefault()
-                navigate(`/search?q=${encodeURIComponent(query.trim())}`)
-              }
-            }}
             className="min-w-0 flex-1"
           />
           <Button
             variant="secondary"
             size="sm"
-            onClick={() =>
-              navigate(query.trim() ? `/search?q=${encodeURIComponent(query.trim())}` : '/search')
-            }
-            className="h-13 shrink-0 sm:hidden"
+            icon={<SlidersHorizontal strokeWidth={1.75} />}
+            onClick={() => setFiltersOpen(true)}
+            className="h-13 shrink-0 rounded-lg border-0 bg-primary-subtle px-3 lg:hidden"
           >
-            جستجو
+            فیلترها
           </Button>
         </div>
 
         <div className="grid items-start gap-5 lg:grid-cols-[256px_minmax(0,1fr)]">
-          <div className="space-y-4 lg:sticky lg:top-6">
+          <div className="hidden space-y-4 lg:sticky lg:top-6 lg:block">
             <CollectionFilters
               category={category}
               onCategoryChange={setCategory}
               categories={['همه', ...categories]}
-              onCategorySelect={(value) => {
-                if (value !== 'همه') {
-                  navigate(`/search?category=${encodeURIComponent(value)}`)
-                }
-              }}
               hasLocation={hasLocation}
               pickupDay={pickupDay}
               onPickupDayChange={setPickupDay}
@@ -418,6 +402,34 @@ function CollectionContent({ collection }: { collection: CollectionConfig }) {
           </section>
         </div>
       </main>
+
+      <Modal
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        variant="sheet"
+        title="فیلترها"
+        headerAction={
+          <Button variant="tertiary" size="sm" onClick={clearFilters}>
+            پاک کردن همه
+          </Button>
+        }
+        footer={
+          <Button fullWidth onClick={() => setFiltersOpen(false)}>
+            نمایش {offers.length.toLocaleString('fa-IR')} پیشنهاد
+          </Button>
+        }
+      >
+        <CollectionFilters
+          category={category}
+          onCategoryChange={setCategory}
+          categories={['همه', ...categories]}
+          hasLocation={hasLocation}
+          pickupDay={pickupDay}
+          onPickupDayChange={setPickupDay}
+          maxDistance={maxDistance}
+          onDistanceChange={setMaxDistance}
+        />
+      </Modal>
     </div>
   )
 }
