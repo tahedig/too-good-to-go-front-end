@@ -402,12 +402,16 @@ export default function SearchResultsPage() {
       <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 pb-28 pt-5 sm:gap-8 sm:px-6 sm:pb-12 sm:pt-8 lg:px-8">
         <section className="space-y-4">
           <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <h1 className="text-title-lg text-primary sm:text-title-xl">نتایج جستجو</h1>
-              <p className="mt-1 text-body-md text-text-secondary">
-                {results.length.toLocaleString('fa-IR')} پیشنهاد نزدیک شما
-              </p>
-            </div>
+            <Link
+              to="/"
+              aria-label="بازگشت به اکتشاف"
+              className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
+            >
+              <ArrowRight strokeWidth={1.75} />
+            </Link>
+            <h1 className="min-w-0 flex-1 text-title-lg text-primary sm:text-title-xl">
+              نتایج جستجو
+            </h1>
           </div>
 
           <form

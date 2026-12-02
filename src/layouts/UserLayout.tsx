@@ -102,7 +102,7 @@ function MobileNavigation() {
     <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
       <nav
         aria-label="ناوبری مشتری"
-        className="flex h-[72px] border-t border-border-default bg-surface p-1"
+        className="grid h-[72px] w-full grid-cols-4 border-t border-border-default bg-surface p-1"
       >
         {USER_NAV_ITEMS.map(({ to, label, icon: Icon, matches }) => {
           const active = matches(normalizedPathname)
@@ -112,14 +112,14 @@ function MobileNavigation() {
               key={to}
               to={destination}
               aria-current={active ? 'page' : undefined}
-              className={`flex h-16 min-w-19 flex-1 flex-col items-center justify-center gap-1 rounded-md px-2 text-text-primary transition-colors ${
+              className={`flex h-16 min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-md px-1 text-[11px] leading-4 text-text-primary transition-colors min-[360px]:px-2 min-[360px]:text-caption ${
                 active
-                  ? 'bg-primary-subtle text-label-md font-semibold'
-                  : 'text-caption font-medium hover:bg-surface-secondary'
+                  ? 'bg-primary-subtle font-semibold'
+                  : 'font-medium hover:bg-surface-secondary'
               }`}
             >
-              <Icon className="size-6 shrink-0" strokeWidth={1.75} />
-              <span>{label}</span>
+              <Icon className="size-5 shrink-0 min-[360px]:size-6" strokeWidth={1.75} />
+              <span className="max-w-full truncate whitespace-nowrap">{label}</span>
             </Link>
           )
         })}

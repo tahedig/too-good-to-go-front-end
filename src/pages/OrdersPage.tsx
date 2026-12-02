@@ -88,13 +88,15 @@ function OrderCard({
   const quantity = order.items.reduce((total, item) => total + item.quantity, 0)
 
   return (
-    <article className="rounded-2xl border border-border-default bg-surface p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-caption text-text-secondary">شماره سفارش {order.id}</p>
+    <article className="min-w-0 rounded-2xl border border-border-default bg-surface p-3 min-[360px]:p-4 sm:p-5">
+      <div className="grid min-w-0 grid-cols-1 gap-2 min-[360px]:grid-cols-[minmax(0,1fr)_auto] min-[360px]:items-center min-[360px]:gap-3">
+        <p className="min-w-0 break-all text-caption text-text-secondary">
+          شماره سفارش {order.id}
+        </p>
         <span
-          className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 text-caption ${status.className}`}
+          className={`inline-flex min-h-8 max-w-full items-center gap-1 justify-self-start whitespace-nowrap rounded-md px-2 text-caption min-[360px]:justify-self-end ${status.className}`}
         >
-          <StatusIcon className="size-4" strokeWidth={1.75} />
+          <StatusIcon className="size-4 shrink-0" strokeWidth={1.75} />
           {status.label}
         </span>
       </div>
@@ -115,13 +117,13 @@ function OrderCard({
       </div>
 
       <div className="mt-4 space-y-2 border-t border-border-default pt-4">
-        <p className="flex items-center gap-2 text-body-md text-primary">
+        <p className="flex min-w-0 items-start gap-2 text-body-md text-primary">
           <Clock3 className="size-5 shrink-0" strokeWidth={1.75} />
-          <span>{pickupWindow(order)}</span>
+          <span className="min-w-0 break-words">{pickupWindow(order)}</span>
         </p>
-        <p className="flex items-center gap-2 text-body-md text-text-secondary">
+        <p className="flex min-w-0 items-start gap-2 text-body-md text-text-secondary">
           <PackageCheck className="size-5 shrink-0" strokeWidth={1.75} />
-          مبلغ سفارش: {formatPrice(order.total_amount)}
+          <span className="min-w-0 break-words">مبلغ سفارش: {formatPrice(order.total_amount)}</span>
         </p>
         <p className="text-caption text-text-secondary">
           ثبت سفارش: {formatDateTime(order.created_at)}
@@ -313,14 +315,14 @@ export default function OrdersPage() {
             <div className="space-y-8">
               {selectedFilter !== 'past' && upcomingOrders.length > 0 && (
                 <section aria-labelledby="upcoming-orders-title" className="space-y-4">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <h2
                       id="upcoming-orders-title"
-                      className="text-title-md text-primary sm:text-title-lg"
+                      className="min-w-0 text-title-md text-primary sm:text-title-lg"
                     >
                       سفارش‌های در انتظار دریافت
                     </h2>
-                    <p className="text-caption text-text-secondary">
+                    <p className="shrink-0 text-caption text-text-secondary">
                       {upcomingOrders.length.toLocaleString('fa-IR')} سفارش
                     </p>
                   </div>
@@ -334,14 +336,14 @@ export default function OrdersPage() {
 
               {selectedFilter !== 'upcoming' && pastOrders.length > 0 && (
                 <section aria-labelledby="past-orders-title" className="space-y-4">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <h2
                       id="past-orders-title"
-                      className="text-title-md text-primary sm:text-title-lg"
+                      className="min-w-0 text-title-md text-primary sm:text-title-lg"
                     >
                       سفارش‌های گذشته
                     </h2>
-                    <p className="text-caption text-text-secondary">
+                    <p className="shrink-0 text-caption text-text-secondary">
                       {pastOrders.length.toLocaleString('fa-IR')} سفارش
                     </p>
                   </div>
