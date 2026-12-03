@@ -517,6 +517,7 @@ export default function SearchResultsPage() {
 
           <form
             className="flex items-center gap-2"
+            aria-busy={isDebouncing}
             onSubmit={(event) => {
               event.preventDefault()
               const trimmed = searchInput.trim()
@@ -707,23 +708,38 @@ export default function SearchResultsPage() {
                 ))}
               </div>
             ) : results.length > 0 ? (
-              <div
-                aria-label="پیشنهادهای جستجو"
-                className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 sm:gap-6"
-              >
-                {results.map((offer) => (
-                  <FoodListingCard
-                    key={offer.id}
-                    {...offer}
-                    renderLink={(props) => (
-                      <Link to={`/products/${encodeURIComponent(offer.id)}`} {...props} />
-                    )}
-                    headingLevel={2}
-                    saved={savedOffers[offer.id] ?? offer.isFavorite}
-                    onSaveChange={(saved) => void updateSaved(offer.id, saved)}
-                    className="min-h-full"
-                  />
-                ))}
+              <div className="space-y-6">
+                <div
+                  aria-label="پیشنهادهای جستجو"
+                  aria-busy={loadingMore}
+                  className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 sm:gap-6"
+                >
+                  {results.map((offer) => (
+                    <FoodListingCard
+                      key={offer.id}
+                      {...offer}
+                      renderLink={(props) => (
+                        <Link to={`/products/${encodeURIComponent(offer.id)}`} {...props} />
+                      )}
+                      headingLevel={2}
+                      saved={savedOffers[offer.id] ?? offer.isFavorite}
+                      onSaveChange={(saved) => void updateSaved(offer.id, saved)}
+                      className="min-h-full"
+                    />
+                  ))}
+                </div>
+
+                {hasMore && nextCursor && (
+                  <div className="flex justify-center">
+                    <Button
+                      variant="secondary"
+                      disabled={loadingMore}
+                      onClick={() => setPagination({ filterKey, cursor: nextCursor })}
+                    >
+                      {loadingMore ? 'در حال دریافت…' : 'نمایش پیشنهادهای بیشتر'}
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <EmptyResults

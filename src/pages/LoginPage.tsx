@@ -13,6 +13,7 @@ import { profileApi } from '@/features/profile/api/profileApi'
 import { verifyOtpService } from '../services/authService'
 
 type LoginStep = 'phone' | 'profile' | 'otp'
+type AuthRole = 'customer' | 'vendor' | 'admin'
 type NameErrors = Partial<Record<'firstName' | 'lastName', string>>
 const iranianMobilePattern = /^09\d{9}$/
 const namePattern = /^[\p{L}\p{M}][\p{L}\p{M}\s\-'‌]{1,49}$/u
@@ -26,6 +27,27 @@ function validateName(value: string, label: string) {
   if (!trimmed) return `وارد کردن ${label} الزامی است.`
   if (!namePattern.test(trimmed)) return `${label} باید حداقل ۲ حرف و فقط شامل حروف باشد.`
   return undefined
+}
+
+function destinationForRole(role: AuthRole, returnTo: string | null) {
+  const defaultDestination = {
+    customer: '/profile',
+    vendor: '/vendor',
+    admin: '/admin',
+  }[role]
+
+  if (!returnTo?.startsWith('/') || returnTo.startsWith('//')) return defaultDestination
+  if (role === 'admin')
+    return returnTo === '/admin' || returnTo.startsWith('/admin/')
+      ? returnTo
+      : defaultDestination
+  if (role === 'vendor')
+    return returnTo === '/vendor' || returnTo.startsWith('/vendor/')
+      ? returnTo
+      : defaultDestination
+  return returnTo.startsWith('/admin') || returnTo.startsWith('/vendor')
+    ? defaultDestination
+    : returnTo
 }
 
 export default function LoginPage() {
@@ -42,6 +64,7 @@ export default function LoginPage() {
   const [submitError, setSubmitError] = useState('')
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [verifiedRole, setVerifiedRole] = useState<AuthRole | null>(null)
 
   useEffect(() => {
     if (secondsLeft <= 0) return
@@ -52,8 +75,12 @@ export default function LoginPage() {
   function goBack() {
     setSubmitError('')
     setNotice('')
-    if (step === 'otp') setStep('profile')
-    else setStep('phone')
+    if (step === 'profile') {
+      void navigate('/', { replace: true })
+      return
+    }
+    setVerifiedRole(null)
+    setStep('phone')
   }
 
   async function handlePhoneSubmit(event: FormEvent<HTMLFormElement>) {
@@ -70,7 +97,7 @@ export default function LoginPage() {
     try {
       const result = await customerOtpApi.requestOtp(phone)
       setSecondsLeft(result.expires_in_seconds)
-      setStep('profile')
+      setStep('otp')
     } catch (error) {
       setSubmitError(errorMessage(error, 'ارسال کد تایید انجام نشد.'))
     } finally {
@@ -78,7 +105,7 @@ export default function LoginPage() {
     }
   }
 
-  function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const nextErrors = {
       firstName: validateName(firstName, 'نام'),
@@ -88,7 +115,20 @@ export default function LoginPage() {
     if (nextErrors.firstName || nextErrors.lastName) return
 
     setSubmitError('')
-    setStep('otp')
+    setSubmitting(true)
+    try {
+      await profileApi.updateCurrent({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+      })
+      await navigate(destinationForRole('customer', searchParams.get('returnTo')), {
+        replace: true,
+      })
+    } catch (error) {
+      setSubmitError(errorMessage(error, 'ذخیره نام و نام خانوادگی انجام نشد.'))
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   async function handleOtpSubmit(event: FormEvent<HTMLFormElement>) {
@@ -103,36 +143,37 @@ export default function LoginPage() {
     setSubmitError('')
     setSubmitting(true)
 
-    try {
-      const response = await verifyOtpService({
-        phone: toEnglishDigits(phoneNumber),
-        code: toEnglishDigits(code),
-      })
+    let role = verifiedRole
+    let otpVerified = role !== null
 
-      if (response.user.role === 'customer') {
-        await profileApi.updateCurrent({
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
+    try {
+      if (!role) {
+        const response = await verifyOtpService({
+          phone: toEnglishDigits(phoneNumber),
+          code: toEnglishDigits(code),
         })
+        role = response.user.role as AuthRole
+        otpVerified = true
+        setVerifiedRole(role)
       }
 
-      console.log('Logged in user:', response.user)
+      if (role === 'customer') {
+        const profile = await profileApi.getCurrent()
+        if (!profile.displayName.trim()) {
+          setFirstName(profile.firstName)
+          setLastName(profile.lastName)
+          setStep('profile')
+          return
+        }
+      }
 
-      const returnTo = searchParams.get('returnTo')
-      const roleDestination = {
-        customer: '/profile',
-        vendor: '/vendor',
-        admin: '/admin',
-      }[response.user.role]
-
-      const safeReturnTo =
-        returnTo?.startsWith('/') && !returnTo.startsWith('//')
-          ? returnTo
-          : (roleDestination ?? '/profile')
-
-      await navigate(safeReturnTo, { replace: true })
+      await navigate(destinationForRole(role, searchParams.get('returnTo')), { replace: true })
     } catch (error) {
-      setFieldError(errorMessage(error, 'کد تایید نادرست است.'))
+      if (otpVerified) {
+        setSubmitError(errorMessage(error, 'دریافت اطلاعات حساب انجام نشد. لطفاً دوباره تلاش کنید.'))
+      } else {
+        setFieldError(errorMessage(error, 'کد تایید نادرست است.'))
+      }
     } finally {
       setSubmitting(false)
     }
@@ -251,8 +292,8 @@ export default function LoginPage() {
               لطفاً نام و نام خانوادگی را درست وارد کنید.
             </InlineAlert>
           )}
-          <Button type="submit" fullWidth className="mt-5">
-            ادامه
+          <Button type="submit" fullWidth isLoading={submitting} className="mt-5">
+            ذخیره و ادامه
           </Button>
         </form>
       )}
@@ -311,7 +352,10 @@ export default function LoginPage() {
           </Button>
           <button
             type="button"
-            onClick={() => setStep('phone')}
+            onClick={() => {
+              setVerifiedRole(null)
+              setStep('phone')
+            }}
             className="mt-4 min-h-11 w-full text-label-md text-primary hover:underline"
           >
             ویرایش شماره تلفن
