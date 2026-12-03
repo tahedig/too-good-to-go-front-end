@@ -281,15 +281,19 @@ export default function SearchResultsPage() {
   const [draftFilters, setDraftFilters] = useState(defaultFilters)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [offers, setOffers] = useState<DiscoveryOffer[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [nextCursor, setNextCursor] = useState<string | undefined>(undefined)
   const [pagination, setPagination] = useState<{ filterKey: string; cursor?: string }>({
     filterKey: '',
     cursor: undefined,
   })
   const [savedOffers, setSavedOffers] = useState<Record<string, boolean>>({})
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [favoriteError, setFavoriteError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const isDebouncing = searchInput.trim() !== query
   const categories = useMemo(
     () => ['همه', ...(filterData?.categories.map((category) => category.name) ?? [])],
     [filterData],
@@ -367,7 +371,8 @@ export default function SearchResultsPage() {
     void Promise.resolve()
       .then(() => {
         if (controller.signal.aborted) return undefined
-        if (!isNextPage) setLoading(true)
+        if (isNextPage) setLoadingMore(true)
+        else setLoading(true)
         setLoadError('')
         const categoryId =
           filters.category === 'همه'
@@ -405,6 +410,8 @@ export default function SearchResultsPage() {
       .then((page) => {
         if (controller.signal.aborted || !page) return
         setOffers((prev) => (isNextPage ? [...prev, ...page.items] : page.items))
+        setHasMore(page.hasMore)
+        setNextCursor(page.nextCursor)
         setSavedOffers((prev) => ({
           ...(isNextPage ? prev : {}),
           ...Object.fromEntries(page.items.map((offer) => [offer.id, offer.isFavorite])),
@@ -417,6 +424,7 @@ export default function SearchResultsPage() {
       .finally(() => {
         if (!controller.signal.aborted) {
           setLoading(false)
+          setLoadingMore(false)
         }
       })
     return () => {
