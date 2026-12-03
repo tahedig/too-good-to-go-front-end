@@ -1,14 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
+import { ShoppingBag } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import {
-  adminManagedStoresApi,
-  type AdminStoreOfferItem,
-} from '@/features/admin/api/adminManagedStoresApi'
-import { PREVIEW_PRODUCTS, type PreviewProduct } from '@/features/admin/data/adminPreviewData'
-import { describeError } from '@/features/vendor-approval/errors'
+  adminOffersOrdersApi,
+  type AdminOfferItem,
+} from '@/features/admin/api/adminOffersOrdersApi'
+import { describeError, type DescribedError } from '@/features/vendor-approval/errors'
 import { BackToListLink, StateCard } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
 import { toPersianDigits } from '@/lib/digits'
@@ -23,39 +23,15 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
   )
 }
 
-function fromOfferDto(dto: AdminStoreOfferItem): PreviewProduct {
-  return {
-    id: dto.id,
-    storeId: '',
-    title: dto.title,
-    storeName: dto.storeName || '—',
-    ownerName: dto.ownerName || '—',
-    category: dto.category || '—',
-    originalPrice: dto.originalPrice ?? dto.price,
-    price: dto.price,
-    quantityAvailable: dto.quantityAvailable,
-    reservedCount: 0,
-    pickupDate: '—',
-    pickupWindow: dto.pickupWindow || '—',
-    cancelDeadline: '—',
-    address: '—',
-    allergens: 'نامشخص',
-    imageUrl: dto.imageUrl ?? PREVIEW_PRODUCTS[0].imageUrl,
-    isActive: dto.isActive,
-  }
-}
-
 export default function AdminProductDetailsPage() {
   const { offerId = '' } = useParams()
   const location = useLocation()
-  const stateProduct = (location.state as { product?: PreviewProduct; offer?: AdminStoreOfferItem } | null)
+  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
+  const stateProduct = (location.state as { product?: AdminOfferItem } | null)?.product ?? null
 
-  const [product, setProduct] = useState<PreviewProduct | null>(() => {
-    if (stateProduct?.product) return stateProduct.product
-    if (stateProduct?.offer) return fromOfferDto(stateProduct.offer)
-    return PREVIEW_PRODUCTS.find((item) => item.id === offerId) ?? null
-  })
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reloadCount, setReloadCount] = useState(0)
+  const [product, setProduct] = useState<AdminOfferItem | null>(stateProduct)
+  const [loadError, setLoadError] = useState<DescribedError | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [toggling, setToggling] = useState(false)
   const [toggleError, setToggleError] = useState('')
@@ -72,24 +48,21 @@ export default function AdminProductDetailsPage() {
   useEffect(() => {
     if (!offerId) return
     let active = true
-    adminManagedStoresApi
+    adminOffersOrdersApi
       .getOffer(offerId)
       .then((dto) => {
-        if (active) setProduct(fromOfferDto(dto))
+        if (!active) return
+        setLoadError(null)
+        setProduct(dto)
       })
       .catch((caught) => {
         if (!active) return
-        const fallback = PREVIEW_PRODUCTS.find((item) => item.id === offerId)
-        if (fallback) {
-          setProduct(fallback)
-          return
-        }
-        setLoadError(describeError(caught, 'جزئیات محصول بارگذاری نشد.').message)
+        setLoadError(describeError(caught, 'جزئیات محصول بارگذاری نشد.'))
       })
     return () => {
       active = false
     }
-  }, [offerId])
+  }, [offerId, reloadCount])
 
   async function handleToggleStatus() {
     if (!product) return
@@ -97,24 +70,17 @@ export default function AdminProductDetailsPage() {
     setToggling(true)
     setToggleError('')
     try {
-      const updated = await adminManagedStoresApi.updateOfferStatus(product.id, nextActive)
-      setProduct(fromOfferDto(updated))
+      const updated = await adminOffersOrdersApi.updateOfferStatus(product.id, nextActive)
+      setProduct(updated)
       setConfirmOpen(false)
       setBanner({
         tone: 'success',
         message: nextActive ? 'محصول فعال شد.' : 'محصول غیرفعال شد.',
       })
     } catch (caught) {
-      if (PREVIEW_PRODUCTS.some((item) => item.id === product.id)) {
-        setProduct({ ...product, isActive: nextActive })
-        setConfirmOpen(false)
-        setBanner({
-          tone: 'success',
-          message: nextActive ? 'محصول فعال شد.' : 'محصول غیرفعال شد.',
-        })
-      } else {
-        setToggleError(describeError(caught, 'تغییر وضعیت محصول انجام نشد. دوباره تلاش کنید.').message)
-      }
+      setToggleError(
+        describeError(caught, 'تغییر وضعیت محصول انجام نشد. دوباره تلاش کنید.').message,
+      )
     } finally {
       setToggling(false)
     }
@@ -123,8 +89,47 @@ export default function AdminProductDetailsPage() {
   if (loadError && !product) {
     return (
       <div className="mx-auto flex w-full max-w-160 flex-col gap-4">
-        <StateCard tone="error" title="محصول پیدا نشد">
-          {loadError}
+        <StateCard
+          tone="error"
+          title={loadError.notFound ? 'محصول پیدا نشد' : 'جزئیات محصول بارگذاری نشد'}
+          action={
+            loadError.unauthorized || loadError.forbidden ? (
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Link
+                  to={`/admin/login?returnTo=${loginReturnTo}`}
+                  className={linkButtonClass('primary', 'w-full')}
+                >
+                  ورود به پنل مدیریت
+                </Link>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  size="md"
+                  onClick={() => {
+                    setLoadError(null)
+                    setReloadCount((c) => c + 1)
+                  }}
+                >
+                  تلاش دوباره
+                </Button>
+              </div>
+            ) : (
+              !loadError.notFound && (
+                <Button
+                  fullWidth
+                  size="md"
+                  onClick={() => {
+                    setLoadError(null)
+                    setReloadCount((c) => c + 1)
+                  }}
+                >
+                  تلاش دوباره
+                </Button>
+              )
+            )
+          }
+        >
+          {loadError.message}
         </StateCard>
         <BackToListLink to="/admin/products" label="بازگشت به محصولات" />
       </div>
@@ -147,11 +152,19 @@ export default function AdminProductDetailsPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
         <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 lg:p-5">
           <h1 className="text-title-lg text-primary">{product.title}</h1>
-          <img
-            src={product.imageUrl}
-            alt={product.title}
-            className="aspect-[16/9] w-full rounded-lg object-cover"
-          />
+          <div className="overflow-hidden rounded-lg border border-border-default bg-surface-secondary">
+            {product.imageUrl ? (
+              <img
+                src={product.imageUrl}
+                alt={product.title}
+                className="aspect-[16/9] w-full object-cover"
+              />
+            ) : (
+              <div className="grid aspect-[16/9] w-full place-items-center text-text-secondary">
+                <ShoppingBag className="size-10" strokeWidth={1.5} />
+              </div>
+            )}
+          </div>
           <span
             className={`inline-flex h-7 w-full items-center justify-center rounded-sm px-2 text-caption ${
               product.isActive ? 'bg-surface-sage text-success' : 'bg-error-subtle text-error'
@@ -166,7 +179,7 @@ export default function AdminProductDetailsPage() {
             <DetailRow label="دسته‌بندی">{product.category}</DetailRow>
             <div className="flex justify-between gap-4">
               <dt className="text-caption text-text-secondary line-through">
-                {formatNumber(product.originalPrice)} تومان
+                {product.originalPrice ? `${formatNumber(product.originalPrice)} تومان` : ''}
               </dt>
               <dd className="text-title-md text-primary">{formatNumber(product.price)} تومان</dd>
             </div>
@@ -201,7 +214,11 @@ export default function AdminProductDetailsPage() {
             <DetailRow label="مواد حساسیت‌زا">{product.allergens}</DetailRow>
           </dl>
           <Link
-            to={product.storeId ? `/admin/stores/${encodeURIComponent(product.storeId)}` : '/admin/stores'}
+            to={
+              product.storeId
+                ? `/admin/stores/${encodeURIComponent(product.storeId)}`
+                : '/admin/stores'
+            }
             className={linkButtonClass('outline', 'w-full')}
           >
             مشخصات فروشگاه

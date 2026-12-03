@@ -422,7 +422,7 @@ export const adminManagedStoresApi = {
   updateStatus(id: string, isActive: boolean): Promise<AdminManagedStore> {
     return apiRequest<AdminManagedStoreDto>(`${storePath(id)}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ is_active: isActive, status: isActive ? 'active' : 'inactive' }),
+      body: JSON.stringify({ is_active: isActive }),
     }).then(toManagedStore)
   },
   async getSubscription(id: string): Promise<AdminStoreSubscription> {
@@ -450,7 +450,7 @@ export const adminManagedStoresApi = {
       `/admin/offers/${encodeURIComponent(offerId)}/status`,
       {
         method: 'PATCH',
-        body: JSON.stringify({ is_active: isActive, status: isActive ? 'active' : 'inactive' }),
+        body: JSON.stringify({ is_active: isActive }),
       },
     )
     return normalizeOffer(raw ?? {})

@@ -1,12 +1,18 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
+import { Button } from '@/components/ui/Button'
 import { SearchField } from '@/components/ui/SearchField'
 import { Select } from '@/components/ui/Select'
 import {
-  PREVIEW_CUSTOMERS,
-  PREVIEW_ORDERS,
-  type PreviewCustomer,
-} from '@/features/admin/data/adminPreviewData'
+  adminCustomersApi,
+  type AdminCustomerDetail,
+} from '@/features/admin/api/adminCustomersApi'
+import {
+  getOrderStatusMeta,
+  type AdminOrderSummaryItem,
+} from '@/features/admin/api/adminOffersOrdersApi'
+import { formatVendorDate } from '@/features/vendor-approval/constants'
+import { describeError, type DescribedError } from '@/features/vendor-approval/errors'
 import { BackToListLink, StateCard } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
 import { toPersianDigits } from '@/lib/digits'
@@ -24,10 +30,12 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
 export default function AdminCustomerDetailsPage() {
   const { customerId = '' } = useParams()
   const location = useLocation()
-  const stateCustomer = (location.state as { customer?: PreviewCustomer } | null)?.customer
-  const customer =
-    stateCustomer ?? PREVIEW_CUSTOMERS.find((item) => item.id === customerId) ?? null
+  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
 
+  const [reloadCount, setReloadCount] = useState(0)
+  const [customer, setCustomer] = useState<AdminCustomerDetail | null>(null)
+  const [loadError, setLoadError] = useState<DescribedError | null>(null)
+  const [orders, setOrders] = useState<AdminOrderSummaryItem[]>([])
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
 
@@ -39,30 +47,102 @@ export default function AdminCustomerDetailsPage() {
     }
   }, [])
 
-  if (!customer) {
+  useEffect(() => {
+    if (!customerId) return
+    let active = true
+    adminCustomersApi
+      .getCustomer(customerId)
+      .then((dto) => {
+        if (!active) return
+        setLoadError(null)
+        setCustomer(dto)
+      })
+      .catch((caught) => {
+        if (!active) return
+        setLoadError(describeError(caught, 'اطلاعات مشتری بارگذاری نشد.'))
+      })
+    return () => {
+      active = false
+    }
+  }, [customerId, reloadCount])
+
+  useEffect(() => {
+    if (!customerId) return
+    let active = true
+    const timer = setTimeout(() => {
+      adminCustomersApi
+        .getCustomerOrders(customerId, { search, status: statusFilter })
+        .then((res) => {
+          if (active) setOrders(res.items)
+        })
+        .catch(() => {
+          if (active) setOrders([])
+        })
+    }, 250)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [customerId, search, statusFilter, reloadCount])
+
+  if (loadError && !customer) {
     return (
       <div className="mx-auto flex w-full max-w-160 flex-col gap-4">
-        <StateCard tone="error" title="مشتری پیدا نشد">
-          اطلاعات مشتری مورد نظر در دسترس نیست.
+        <StateCard
+          tone="error"
+          title={loadError.notFound ? 'مشتری پیدا نشد' : 'اطلاعات مشتری بارگذاری نشد'}
+          action={
+            loadError.unauthorized || loadError.forbidden ? (
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Link
+                  to={`/admin/login?returnTo=${loginReturnTo}`}
+                  className={linkButtonClass('primary', 'w-full')}
+                >
+                  ورود به پنل مدیریت
+                </Link>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  size="md"
+                  onClick={() => {
+                    setLoadError(null)
+                    setReloadCount((c) => c + 1)
+                  }}
+                >
+                  تلاش دوباره
+                </Button>
+              </div>
+            ) : (
+              !loadError.notFound && (
+                <Button
+                  fullWidth
+                  size="md"
+                  onClick={() => {
+                    setLoadError(null)
+                    setReloadCount((c) => c + 1)
+                  }}
+                >
+                  تلاش دوباره
+                </Button>
+              )
+            )
+          }
+        >
+          {loadError.message}
         </StateCard>
         <BackToListLink to="/admin/customers" label="بازگشت به مشتریان" />
       </div>
     )
   }
 
-  const orders = PREVIEW_ORDERS.filter((order) => order.customerId === customer.id).filter(
-    (order) => {
-      if (statusFilter !== 'all' && order.status !== statusFilter) return false
-      if (search.trim()) {
-        const q = search.trim().toLowerCase()
-        return (
-          order.offerTitle.toLowerCase().includes(q) ||
-          order.storeName.toLowerCase().includes(q)
-        )
-      }
-      return true
-    },
-  )
+  if (!customer) {
+    return (
+      <div role="status" aria-label="در حال بارگذاری" className="mx-auto flex w-full max-w-260 flex-col gap-4">
+        <div className="h-56 animate-pulse rounded-lg bg-surface-secondary motion-reduce:animate-none" />
+        <div className="h-64 animate-pulse rounded-lg bg-surface-secondary motion-reduce:animate-none" />
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-260 flex-col gap-4">
@@ -74,7 +154,11 @@ export default function AdminCustomerDetailsPage() {
           </DetailRow>
           <DetailRow label="تاریخ ثبت‌نام">{customer.registeredAt}</DetailRow>
           <DetailRow label="وضعیت حساب">{customer.isActive ? 'فعال' : 'غیرفعال'}</DetailRow>
-          <DetailRow label="رزرو جاری">{formatNumber(customer.activeReservations)}</DetailRow>
+          <DetailRow label="کل سفارش‌ها">{formatNumber(customer.orderCount)}</DetailRow>
+          <DetailRow label="مجموع خرید">{formatNumber(customer.totalSpent)} تومان</DetailRow>
+          {customer.noShowCount > 0 && (
+            <DetailRow label="عدم مراجعه">{formatNumber(customer.noShowCount)}</DetailRow>
+          )}
         </dl>
       </section>
 
@@ -96,7 +180,9 @@ export default function AdminCustomerDetailsPage() {
             onChange={(event) => setStatusFilter(event.target.value)}
             options={[
               { value: 'all', label: 'همه' },
-              { value: 'active', label: 'فعال' },
+              { value: 'pending_payment', label: 'در انتظار پرداخت' },
+              { value: 'paid', label: 'پرداخت‌شده' },
+              { value: 'ready', label: 'آماده تحویل' },
               { value: 'completed', label: 'تحویل‌شده' },
               { value: 'cancelled', label: 'لغوشده' },
             ]}
@@ -107,30 +193,33 @@ export default function AdminCustomerDetailsPage() {
           <p className="text-body-md text-text-secondary">سفارشی ثبت نشده است.</p>
         ) : (
           <div className="flex flex-col gap-4">
-            {orders.map((order) => (
-              <article
-                key={order.id}
-                className="flex flex-col gap-3 rounded-lg border border-border-default p-4"
-              >
-                <span className="inline-flex h-7 w-full items-center justify-center rounded-sm bg-surface-sage px-2 text-caption text-success">
-                  {order.statusLabel}
-                </span>
-                <h3 className="text-label-lg text-primary">{order.offerTitle}</h3>
-                <dl className="flex flex-col gap-2">
-                  <DetailRow label="فروشگاه">{order.storeName}</DetailRow>
-                  <DetailRow label="بسته‌ها">{formatNumber(order.quantity)} بسته</DetailRow>
-                  <DetailRow label="مبلغ">{formatNumber(order.totalAmount)} تومان</DetailRow>
-                  <DetailRow label="تاریخ">{order.dateLabel}</DetailRow>
-                </dl>
-                <Link
-                  to={`/admin/orders/${encodeURIComponent(order.id)}`}
-                  state={{ order }}
-                  className={linkButtonClass('outline', 'w-full')}
+            {orders.map((order) => {
+              const badge = getOrderStatusMeta(order.status)
+              return (
+                <article
+                  key={order.id}
+                  className="flex flex-col gap-3 rounded-lg border border-border-default p-4"
                 >
-                  جزئیات
-                </Link>
-              </article>
-            ))}
+                  <span
+                    className={`inline-flex h-7 w-full items-center justify-center rounded-sm px-2 text-caption ${badge.className}`}
+                  >
+                    {badge.label}
+                  </span>
+                  <dl className="flex flex-col gap-2">
+                    <DetailRow label="فروشگاه">{order.storeName}</DetailRow>
+                    <DetailRow label="بسته‌ها">{formatNumber(order.quantity)} بسته</DetailRow>
+                    <DetailRow label="مبلغ">{formatNumber(order.totalAmount)} تومان</DetailRow>
+                    <DetailRow label="تاریخ">{formatVendorDate(order.createdAt)}</DetailRow>
+                  </dl>
+                  <Link
+                    to={`/admin/orders/${encodeURIComponent(order.id)}`}
+                    className={linkButtonClass('outline', 'w-full')}
+                  >
+                    جزئیات
+                  </Link>
+                </article>
+              )
+            })}
           </div>
         )}
       </section>

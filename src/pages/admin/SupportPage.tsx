@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Modal } from '@/components/ui/Modal'
@@ -6,72 +7,37 @@ import { SearchField } from '@/components/ui/SearchField'
 import { Select } from '@/components/ui/Select'
 import { StatCard } from '@/components/ui/StatCard'
 import { TextArea } from '@/components/ui/TextArea'
+import {
+  adminSupportSettingsApi,
+  type AdminSupportTicket,
+  type SupportTicketStatus,
+} from '@/features/admin/api/adminSupportSettingsApi'
+import { describeError, type DescribedError } from '@/features/vendor-approval/errors'
 import { StateCard } from '@/features/vendor-approval/components/VendorUi'
+import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
 import { formatNumber } from '@/lib/format'
 
-type TicketStatus = 'open' | 'in_progress' | 'resolved'
-
-type SupportTicket = {
-  id: string
-  subject: string
-  requesterName: string
-  requesterRole: 'مشتری' | 'فروشنده'
-  category: string
-  createdAt: string
-  status: TicketStatus
-  message: string
-  reply?: string
-}
-
-const INITIAL_TICKETS: SupportTicket[] = [
-  {
-    id: 'tk-101',
-    subject: 'تأخیر در تأیید درخواست فروشگاه',
-    requesterName: 'آیدا کریمی',
-    requesterRole: 'فروشنده',
-    category: 'ثبت‌نام فروشگاه',
-    createdAt: '۲۷ مهر ۱۴۰۵',
-    status: 'open',
-    message: 'مدارک فروشگاه نان صبحگاهی دیروز ارسال شد، لطفاً وضعیت بررسی را اطلاع دهید.',
-  },
-  {
-    id: 'tk-102',
-    subject: 'لغو رزرو و بازگشت وجه',
-    requesterName: 'نگار محمدی',
-    requesterRole: 'مشتری',
-    category: 'سفارش و پرداخت',
-    createdAt: '۲۶ مهر ۱۴۰۵',
-    status: 'in_progress',
-    message: 'سفارش قبل از مهلت لغو کنسل شد؛ زمان بازگشت مبلغ به کیف پول چقدر است؟',
-    reply: 'در حال بررسی توسط تیم مالی هستیم.',
-  },
-  {
-    id: 'tk-103',
-    subject: 'ویرایش ساعت کاری فروشگاه',
-    requesterName: 'رضا حسینی',
-    requesterRole: 'فروشنده',
-    category: 'مدیریت فروشگاه',
-    createdAt: '۲۴ مهر ۱۴۰۵',
-    status: 'resolved',
-    message: 'ساعت کاری روزهای پنج‌شنبه تغییر کرده است.',
-    reply: 'تغییرات اعمال شد و در صفحه فروشگاه نمایش داده می‌شود.',
-  },
-]
-
-const STATUS_META: Record<TicketStatus, { label: string; className: string }> = {
+const STATUS_META: Record<SupportTicketStatus, { label: string; className: string }> = {
   open: { label: 'باز', className: 'bg-error-subtle text-error' },
   in_progress: { label: 'در حال بررسی', className: 'bg-accent-subtle text-warning' },
   resolved: { label: 'بسته‌شده', className: 'bg-surface-sage text-success' },
 }
 
 export default function AdminSupportPage() {
-  const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS)
+  const location = useLocation()
+  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
+
+  const [reloadCount, setReloadCount] = useState(0)
+  const [tickets, setTickets] = useState<AdminSupportTicket[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<DescribedError | null>(null)
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | TicketStatus>('all')
-  const [selected, setSelected] = useState<SupportTicket | null>(null)
+  const [statusFilter, setStatusFilter] = useState<'all' | SupportTicketStatus>('all')
+  const [selected, setSelected] = useState<AdminSupportTicket | null>(null)
   const [replyText, setReplyText] = useState('')
-  const [nextStatus, setNextStatus] = useState<TicketStatus>('resolved')
-  const [banner, setBanner] = useState<string | null>(null)
+  const [nextStatus, setNextStatus] = useState<SupportTicketStatus>('resolved')
+  const [submitting, setSubmitting] = useState(false)
+  const [banner, setBanner] = useState<{ tone: 'success' | 'error'; message: string } | null>(null)
 
   useEffect(() => {
     const previousTitle = document.title
@@ -81,48 +47,73 @@ export default function AdminSupportPage() {
     }
   }, [])
 
-  const filtered = tickets.filter((ticket) => {
-    if (statusFilter !== 'all' && ticket.status !== statusFilter) return false
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      return (
-        ticket.subject.toLowerCase().includes(q) ||
-        ticket.requesterName.toLowerCase().includes(q) ||
-        ticket.category.toLowerCase().includes(q)
-      )
+  useEffect(() => {
+    let active = true
+    const timer = setTimeout(() => {
+      setLoading(true)
+      setLoadError(null)
+      adminSupportSettingsApi
+        .listTickets({ search, status: statusFilter })
+        .then((res) => {
+          if (active) setTickets(res.items)
+        })
+        .catch((caught) => {
+          if (active) setLoadError(describeError(caught, 'بارگذاری تیکت‌ها انجام نشد.'))
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    }, 200)
+
+    return () => {
+      active = false
+      clearTimeout(timer)
     }
-    return true
-  })
+  }, [search, statusFilter, reloadCount])
 
   const openCount = tickets.filter((t) => t.status === 'open').length
   const progressCount = tickets.filter((t) => t.status === 'in_progress').length
   const resolvedCount = tickets.filter((t) => t.status === 'resolved').length
 
-  function openReplyModal(ticket: SupportTicket) {
+  function openReplyModal(ticket: AdminSupportTicket) {
     setSelected(ticket)
-    setReplyText(ticket.reply ?? '')
+    setReplyText('')
     setNextStatus(ticket.status === 'open' ? 'in_progress' : ticket.status)
+    adminSupportSettingsApi
+      .getTicket(ticket.id)
+      .then((full) => setSelected(full))
+      .catch(() => {
+        // Keep list summary if detail fetch fails.
+      })
   }
 
-  function handleSaveReply(event: FormEvent) {
+  async function handleSaveReply(event: FormEvent) {
     event.preventDefault()
-    if (!selected) return
-    setTickets((prev) =>
-      prev.map((item) =>
-        item.id === selected.id
-          ? { ...item, status: nextStatus, reply: replyText.trim() || item.reply }
-          : item,
-      ),
-    )
-    setBanner(`پاسخ تیکت «${selected.subject}» ثبت شد.`)
-    setSelected(null)
+    if (!selected || !replyText.trim()) return
+    setSubmitting(true)
+    try {
+      const updated = await adminSupportSettingsApi.replyTicket(selected.id, {
+        status: nextStatus,
+        reply: replyText.trim(),
+      })
+      setTickets((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+      setBanner({ tone: 'success', message: `پاسخ تیکت «${selected.subject}» ثبت شد.` })
+      setSelected(null)
+    } catch (caught) {
+      setBanner({
+        tone: 'error',
+        message: describeError(caught, 'ثبت پاسخ انجام نشد.').message,
+      })
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
     <div className="mx-auto flex w-full max-w-260 flex-col gap-4">
       <h1 className="sr-only">پشتیبانی</h1>
 
-      {banner && <InlineAlert tone="success">{banner}</InlineAlert>}
+      {banner && <InlineAlert tone={banner.tone}>{banner.message}</InlineAlert>}
 
       <SearchField
         label="جست‌وجوی تیکت پشتیبانی"
@@ -169,27 +160,69 @@ export default function AdminSupportPage() {
         <StatCard label="حل‌شده" value={formatNumber(resolvedCount)} />
       </dl>
 
-      {filtered.length === 0 ? (
+      {loadError ? (
+        <StateCard
+          tone="error"
+          title="تیکت‌ها بارگذاری نشد"
+          action={
+            loadError.unauthorized || loadError.forbidden ? (
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Link
+                  to={`/admin/login?returnTo=${loginReturnTo}`}
+                  className={linkButtonClass('primary', 'w-full')}
+                >
+                  ورود به پنل مدیریت
+                </Link>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  size="md"
+                  onClick={() => setReloadCount((c) => c + 1)}
+                >
+                  تلاش دوباره
+                </Button>
+              </div>
+            ) : (
+              <Button fullWidth size="md" onClick={() => setReloadCount((c) => c + 1)}>
+                تلاش دوباره
+              </Button>
+            )
+          }
+        >
+          {loadError.message}
+        </StateCard>
+      ) : loading ? (
+        <div role="status" aria-label="در حال بارگذاری" className="flex flex-col gap-3">
+          {[0, 1].map((item) => (
+            <div
+              key={item}
+              className="h-40 animate-pulse rounded-lg bg-surface-secondary motion-reduce:animate-none"
+            />
+          ))}
+        </div>
+      ) : tickets.length === 0 ? (
         <StateCard
           tone="empty"
           title="تیکتی پیدا نشد"
           action={
-            <Button
-              fullWidth
-              onClick={() => {
-                setSearch('')
-                setStatusFilter('all')
-              }}
-            >
-              پاک کردن فیلترها
-            </Button>
+            (search || statusFilter !== 'all') && (
+              <Button
+                fullWidth
+                onClick={() => {
+                  setSearch('')
+                  setStatusFilter('all')
+                }}
+              >
+                پاک کردن فیلترها
+              </Button>
+            )
           }
         >
-          تیکتی با این فیلترها وجود ندارد.
+          تیکتی برای نمایش وجود ندارد.
         </StateCard>
       ) : (
         <div className="flex flex-col gap-4">
-          {filtered.map((ticket) => (
+          {tickets.map((ticket) => (
             <article
               key={ticket.id}
               className="flex flex-col gap-3 rounded-lg border border-border-default bg-surface p-5"
@@ -203,15 +236,9 @@ export default function AdminSupportPage() {
                 </span>
               </div>
               <p className="text-caption text-text-secondary">
-                {ticket.requesterName} ({ticket.requesterRole}) · {ticket.category} ·{' '}
-                {ticket.createdAt}
+                {ticket.userName} · {ticket.createdAt}
               </p>
-              <p className="text-body-md text-primary">{ticket.message}</p>
-              {ticket.reply && (
-                <p className="rounded-md bg-surface-secondary p-3 text-body-md text-text-secondary">
-                  پاسخ: {ticket.reply}
-                </p>
-              )}
+              <p className="text-body-md text-primary">{ticket.body}</p>
               <Button variant="secondary" fullWidth onClick={() => openReplyModal(ticket)}>
                 مشاهده و پاسخ
               </Button>
@@ -222,27 +249,41 @@ export default function AdminSupportPage() {
 
       <Modal
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={() => !submitting && setSelected(null)}
         title={selected?.subject ?? 'پاسخ به تیکت'}
-        description={
-          selected ? `${selected.requesterName} · ${selected.category}` : undefined
-        }
+        description={selected ? `${selected.userName} · ${selected.createdAt}` : undefined}
+        preventClose={submitting}
         footer={
           <>
-            <Button type="submit" form="support-reply-form" fullWidth>
+            <Button type="submit" form="support-reply-form" fullWidth isLoading={submitting}>
               ثبت پاسخ
             </Button>
-            <Button variant="secondary" fullWidth onClick={() => setSelected(null)}>
+            <Button
+              variant="secondary"
+              fullWidth
+              disabled={submitting}
+              onClick={() => setSelected(null)}
+            >
               لغو
             </Button>
           </>
         }
       >
+        {selected && selected.messages.length > 0 && (
+          <div className="mb-4 flex max-h-48 flex-col gap-2 overflow-y-auto rounded-md bg-surface-secondary p-3">
+            {selected.messages.map((msg, idx) => (
+              <div key={idx} className="text-body-md">
+                <span className="font-semibold text-primary">{msg.authorName}: </span>
+                <span className="text-text-secondary">{msg.body}</span>
+              </div>
+            ))}
+          </div>
+        )}
         <form id="support-reply-form" onSubmit={handleSaveReply} className="flex flex-col gap-4">
           <Select
             label="وضعیت تیکت"
             value={nextStatus}
-            onChange={(e) => setNextStatus(e.target.value as TicketStatus)}
+            onChange={(e) => setNextStatus(e.target.value as SupportTicketStatus)}
             options={[
               { value: 'open', label: 'باز' },
               { value: 'in_progress', label: 'در حال بررسی' },
