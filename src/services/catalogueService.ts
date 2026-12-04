@@ -16,8 +16,45 @@ import type {
   DiscoverySection,
   DiscoverySectionId,
 } from '@/types/discoveryTypes'
+import { tokenStorage } from '@/services/tokenStorage'
 
 const LOCATION_STORAGE_KEY = 'discovery_location'
+const LOCATION_CHANGED_EVENT = 'tahedig:location-changed'
+
+type CustomerLocationResponseDto = {
+  location_name: string
+  latitude?: number
+  longitude?: number
+}
+
+function readStoredLocation(): Partial<DiscoveryLocation> | undefined {
+  const raw = localStorage.getItem(LOCATION_STORAGE_KEY)
+  if (!raw) return undefined
+  try {
+    return JSON.parse(raw) as Partial<DiscoveryLocation>
+  } catch {
+    localStorage.removeItem(LOCATION_STORAGE_KEY)
+    return undefined
+  }
+}
+
+function validCoordinates(location?: Partial<DiscoveryLocation>): location is DiscoveryLocation {
+  return Boolean(
+    location &&
+      typeof location.latitude === 'number' &&
+      Number.isFinite(location.latitude) &&
+      location.latitude >= -90 &&
+      location.latitude <= 90 &&
+      typeof location.longitude === 'number' &&
+      Number.isFinite(location.longitude) &&
+      location.longitude >= -180 &&
+      location.longitude <= 180,
+  )
+}
+
+function announceLocationChange() {
+  window.dispatchEvent(new Event(LOCATION_CHANGED_EVENT))
+}
 
 export type CatalogueSearchParams = {
   q?: string
@@ -143,38 +180,65 @@ export const catalogueService = {
   },
 
   getLocation(): DiscoveryLocation | undefined {
-    const raw = localStorage.getItem(LOCATION_STORAGE_KEY)
-    if (!raw) return undefined
-
-    try {
-      const location = JSON.parse(raw) as Partial<DiscoveryLocation>
-      if (
-        typeof location.latitude === 'number' &&
-        Number.isFinite(location.latitude) &&
-        location.latitude >= -90 &&
-        location.latitude <= 90 &&
-        typeof location.longitude === 'number' &&
-        Number.isFinite(location.longitude) &&
-        location.longitude >= -180 &&
-        location.longitude <= 180
-      ) {
-        return { latitude: location.latitude, longitude: location.longitude }
-      }
-    } catch {
-      localStorage.removeItem(LOCATION_STORAGE_KEY)
-      return undefined
+    const location = readStoredLocation()
+    if (!validCoordinates(location)) return undefined
+    return {
+      latitude: location.latitude,
+      longitude: location.longitude,
+      label: typeof location.label === 'string' ? location.label : undefined,
     }
-
-    localStorage.removeItem(LOCATION_STORAGE_KEY)
-    return undefined
   },
 
-  saveLocation(location: DiscoveryLocation) {
-    localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(location))
+  getLocationLabel(): string {
+    const label = readStoredLocation()?.label
+    return typeof label === 'string' && label.trim() ? label.trim() : ''
+  },
+
+  saveLocation(location: DiscoveryLocation, label?: string) {
+    const currentLabel = this.getLocationLabel()
+    localStorage.setItem(
+      LOCATION_STORAGE_KEY,
+      JSON.stringify({
+        latitude: location.latitude,
+        longitude: location.longitude,
+        label: label?.trim() || location.label?.trim() || currentLabel || undefined,
+      }),
+    )
+    announceLocationChange()
   },
 
   clearLocation() {
     localStorage.removeItem(LOCATION_STORAGE_KEY)
+    announceLocationChange()
+  },
+
+  onLocationChange(listener: () => void) {
+    window.addEventListener(LOCATION_CHANGED_EVENT, listener)
+    return () => window.removeEventListener(LOCATION_CHANGED_EVENT, listener)
+  },
+
+  async syncLocationFromAccount() {
+    if (!tokenStorage.getToken()) return
+    if (this.getLocation() && this.getLocationLabel()) return
+    const response = await apiRequest<CustomerLocationResponseDto>('/customer/location')
+    if (response.latitude === undefined || response.longitude === undefined) return
+    this.saveLocation(
+      { latitude: response.latitude, longitude: response.longitude },
+      response.location_name,
+    )
+  },
+
+  async savePreferredLocation(location: DiscoveryLocation, label: string) {
+    this.saveLocation(location, label)
+    if (!tokenStorage.getToken()) return
+    await apiRequest<CustomerLocationResponseDto>('/customer/location', {
+      method: 'PUT',
+      body: JSON.stringify({
+        location_name: label,
+        latitude: location.latitude,
+        longitude: location.longitude,
+      }),
+    })
   },
 
   async getHomeCategories() {

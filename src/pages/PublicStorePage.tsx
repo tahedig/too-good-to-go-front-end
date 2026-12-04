@@ -73,7 +73,7 @@ function LocationCard({ store }: { store: PublicStore }) {
         fullWidth
         className="mt-5"
         onClick={() => {
-          catalogueService.saveLocation(store.location)
+          catalogueService.saveLocation(store.location, store.locationLabel)
           navigate('/map')
         }}
       >

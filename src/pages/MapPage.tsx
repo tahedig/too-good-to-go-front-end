@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Map as MapIcon, MapPin, SlidersHorizontal, UserRound } from 'lucide-react'
+import { ArrowRight, Map as MapIcon, MapPin, SlidersHorizontal } from 'lucide-react'
+import { CustomerHeader } from '@/components/customer/CustomerHeader'
 import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Modal } from '@/components/ui/Modal'
@@ -18,51 +19,6 @@ const sortOptions = [
 ]
 
 type SortOrder = (typeof sortOptions)[number]['value']
-
-function MapHeader({
-  hasLocation,
-  onClearLocation,
-}: {
-  hasLocation: boolean
-  onClearLocation: () => void
-}) {
-  return (
-    <header className="border-b border-border-default bg-background">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:h-20 sm:px-8 lg:px-20">
-        <div className="flex items-center gap-3">
-          {hasLocation ? (
-            <button
-              type="button"
-              onClick={onClearLocation}
-              className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-body-md text-primary hover:bg-surface-secondary"
-              aria-label="تغییر محدوده‌ی انتخاب‌شده"
-            >
-              <MapPin className="size-6" strokeWidth={1.75} />
-              <span>موقعیت انتخاب‌شده</span>
-            </button>
-          ) : (
-            <span className="inline-flex min-h-11 items-center gap-2 px-2 text-body-md text-text-secondary">
-              <MapPin className="size-6 text-primary" strokeWidth={1.75} />
-              <span className="hidden sm:inline">موقعیت انتخاب نشده</span>
-            </span>
-          )}
-        </div>
-
-        <Link to="/" className="text-title-lg font-bold text-primary sm:text-title-xl">
-          ته‌دیگ
-        </Link>
-
-        <Link
-          to="/profile"
-          aria-label="پروفایل"
-          className="grid size-11 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
-        >
-          <UserRound strokeWidth={1.75} />
-        </Link>
-      </div>
-    </header>
-  )
-}
 
 function LocationRequired({
   onChoose,
@@ -168,6 +124,20 @@ export default function MapPage() {
   const [locationError, setLocationError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
+  useEffect(
+    () =>
+      catalogueService.onLocationChange(() => {
+        setLocation(catalogueService.getLocation())
+      }),
+    [],
+  )
+
+  useEffect(() => {
+    if (!recentered) return
+    const timer = window.setTimeout(() => setRecentered(false), 2500)
+    return () => window.clearTimeout(timer)
+  }, [recentered])
+
   useEffect(() => {
     let active = true
     catalogueService
@@ -222,7 +192,7 @@ export default function MapPage() {
     }
   }, [filterData, location, reloadKey, selectedCategory])
 
-  function chooseLocation() {
+  function chooseLocation(showFeedback = false) {
     if (!navigator.geolocation) {
       setLocationError('مرورگر شما امکان دریافت موقعیت مکانی را ندارد.')
       return
@@ -234,8 +204,15 @@ export default function MapPage() {
           latitude: coords.latitude,
           longitude: coords.longitude,
         }
-        catalogueService.saveLocation(nextLocation)
         setLocation(nextLocation)
+        setRecentered(showFeedback)
+        void catalogueService
+          .savePreferredLocation(nextLocation, 'موقعیت فعلی')
+          .catch(() =>
+            setLocationError(
+              'موقعیت روی این دستگاه ذخیره شد، اما همگام‌سازی آن با حساب کاربری انجام نشد.',
+            ),
+          )
       },
       () => setLocationError('دریافت موقعیت مکانی انجام نشد. دسترسی مکان‌یابی را بررسی کنید.'),
       { enableHighAccuracy: false, timeout: 10000 },
@@ -265,13 +242,7 @@ export default function MapPage() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-background text-text-primary">
-      <MapHeader
-        hasLocation={Boolean(location)}
-        onClearLocation={() => {
-          catalogueService.clearLocation()
-          setLocation(undefined)
-        }}
-      />
+      <CustomerHeader />
 
       {!location ? (
         <LocationRequired
@@ -280,18 +251,28 @@ export default function MapPage() {
           onRetry={() => (locationError ? chooseLocation() : setReloadKey((key) => key + 1))}
         />
       ) : (
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-5 sm:px-6 sm:pb-10 sm:pt-8 lg:px-20">
-          <div className="mb-5 flex items-center gap-3">
-            <Link
-              to="/"
-              aria-label="بازگشت به اکتشاف"
-              className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
+        <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 sm:pb-10 sm:pt-8 lg:px-20">
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <Link
+                to="/"
+                aria-label="بازگشت به اکتشاف"
+                className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
+              >
+                <ArrowRight strokeWidth={1.75} />
+              </Link>
+              <h1 className="min-w-0 flex-1 text-title-lg text-primary sm:text-title-xl">
+                نقشه فروشگاه‌ها
+              </h1>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<MapPin strokeWidth={1.75} />}
+              onClick={() => chooseLocation()}
             >
-              <ArrowRight strokeWidth={1.75} />
-            </Link>
-            <h1 className="min-w-0 flex-1 text-title-lg text-primary sm:text-title-xl">
-              نقشه فروشگاه‌ها
-            </h1>
+              تغییر موقعیت
+            </Button>
           </div>
 
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -344,7 +325,7 @@ export default function MapPage() {
                 center={location}
                 selectedOfferId={selectedOffer?.id}
                 onOfferSelect={(offer) => setSelectedOfferId(offer.id)}
-                onRecenter={() => setRecentered(true)}
+                onRecenter={() => chooseLocation(true)}
               />
               {recentered && (
                 <p
