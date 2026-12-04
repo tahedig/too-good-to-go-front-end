@@ -10,6 +10,7 @@ import { DiscoveryMapCanvas } from '@/features/discovery/components/DiscoveryMap
 import { catalogueService, type CatalogueFilters } from '@/services/catalogueService'
 import type { DiscoveryLocation, DiscoveryOffer } from '@/types/discoveryTypes'
 import { formatDistanceKm, formatPrice } from '@/lib/format'
+import { publicStorePath } from '@/lib/publicStorePath'
 
 const sortOptions = [
   { value: 'distance', label: 'نزدیک‌ترین' },
@@ -135,7 +136,11 @@ function SelectedOffer({ offer }: { offer: DiscoveryOffer }) {
           </p>
         </div>
         <Link
-          to={offer.storeId ? `/stores/${encodeURIComponent(offer.storeId)}` : '/#today-offers'}
+          to={
+            offer.storeId
+              ? publicStorePath(offer.storeId, offer.merchantName)
+              : '/#today-offers'
+          }
           className="inline-flex min-h-11 items-center gap-2 rounded-md border border-primary px-4 text-label-md text-primary transition-colors hover:bg-primary-subtle"
         >
           {offer.storeId ? 'مشاهده فروشگاه' : 'مشاهده پیشنهادها'}
