@@ -72,6 +72,7 @@ export const router = createBrowserRouter([
       { path: 'favorites', element: <OfferCollectionPage /> },
       { path: 'last-chance', element: <OfferCollectionPage /> },
       { path: 'orders', element: <OrdersPage /> },
+      { path: 'stores/:storeSlug/:storeId', element: <PublicStorePage /> },
       { path: 'stores/:storeId', element: <PublicStorePage /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'profile/personal', element: <PersonalInfoPage /> },

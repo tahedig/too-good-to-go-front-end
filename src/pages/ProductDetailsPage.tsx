@@ -8,6 +8,7 @@ import { catalogueService } from '@/services/catalogueService'
 import type { CatalogueOfferDetailDto } from '@/types/catalogueTypes'
 import { ApiError } from '@/lib/api/client'
 import { formatDateTime, formatDistanceKm, formatPrice } from '@/lib/format'
+import { publicStorePath } from '@/lib/publicStorePath'
 
 type ProductDetailsData = {
   id: string
@@ -139,7 +140,7 @@ function ProductDetailsContent({ product }: { product: ProductDetailsData }) {
     <div dir="rtl" className="min-h-dvh bg-background text-text-primary">
       <header className="mx-auto flex h-20 max-w-[720px] items-center gap-3 px-4 sm:px-8">
         <Link
-          to={product.storeId ? `/stores/${encodeURIComponent(product.storeId)}` : '/'}
+          to={product.storeId ? publicStorePath(product.storeId, product.storeName) : '/'}
           aria-label="بازگشت"
           className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary"
         >
