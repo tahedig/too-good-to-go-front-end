@@ -172,10 +172,7 @@ export default function SearchResultsPage() {
     }),
     [filterData, location],
   )
-  const filters = useMemo(
-    () => readFilters(searchParams, defaults),
-    [defaults, searchParams],
-  )
+  const filters = useMemo(() => readFilters(searchParams, defaults), [defaults, searchParams])
   const [draftFilters, setDraftFilters] = useState(defaultFilters)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [offers, setOffers] = useState<DiscoveryOffer[]>([])
@@ -249,10 +246,7 @@ export default function SearchResultsPage() {
     return () => window.clearTimeout(timer)
   }, [query, searchInput, setSearchParams, userPickedSort])
 
-  const filterKey = useMemo(
-    () => JSON.stringify({ q: query, filters }),
-    [filters, query],
-  )
+  const filterKey = useMemo(() => JSON.stringify({ q: query, filters }), [filters, query])
   const activeCursor = pagination.filterKey === filterKey ? pagination.cursor : undefined
 
   useEffect(() => {
@@ -434,7 +428,6 @@ export default function SearchResultsPage() {
               )}
             </Button>
           </form>
-
         </section>
 
         {activeFilterCount > 0 && (
@@ -511,16 +504,13 @@ export default function SearchResultsPage() {
         )}
 
         <div className="flex flex-col gap-3 border-b border-border-default pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-body-md text-text-secondary">
-            {query.trim() ? (
-              <>
-                نتیجه برای <span className="font-semibold text-primary">«{query.trim()}»</span>
-              </>
-            ) : (
-              'پیشنهادهای فروشگاه‌های اطراف'
-            )}
-          </p>
-          <div className="relative inline-flex items-center">
+          {query.trim() && (
+            <p className="text-body-md text-text-secondary">
+              نتیجه برای <span className="font-semibold text-primary">«{query.trim()}»</span>
+            </p>
+          )}
+
+          <div className="relative ml-auto w-fit shrink-0">
             <select
               aria-label="مرتب‌سازی پیشنهادها"
               value={filters.sort === 'nearest' && !location ? 'newest' : filters.sort}
@@ -529,7 +519,7 @@ export default function SearchResultsPage() {
                   updateFilters({ ...filters, sort: event.target.value }, true)
                 }
               }}
-              className="h-11 appearance-none rounded-md border border-border-input bg-surface pr-3 pl-10 text-body-md text-primary"
+              className="h-11 w-full appearance-none rounded-md border border-border-input bg-surface pr-3 pl-10 text-body-md text-primary"
             >
               {sortOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -537,10 +527,10 @@ export default function SearchResultsPage() {
                 </option>
               ))}
             </select>
-            {/* custom arrow, positioned where you want it */}
+
             <ChevronDown
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 size-4 text-secondary"
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-secondary"
             />
           </div>
         </div>
