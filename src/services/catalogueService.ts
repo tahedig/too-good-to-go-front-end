@@ -27,9 +27,12 @@ export type CatalogueSearchParams = {
   priceMax?: number
   pickupFrom?: string
   pickupTo?: string
+  pickupTimeFrom?: string
+  pickupTimeTo?: string
   excludeAllergens?: string[]
   location?: DiscoveryLocation
   radiusKm?: number
+  nearby?: boolean
   sort?: CatalogueSort
   cursor?: string
   limit?: number
@@ -87,6 +90,8 @@ function makeSearchParams(params: CatalogueSearchParams) {
   if (params.priceMax !== undefined) search.set('price_max', String(params.priceMax))
   if (params.pickupFrom) search.set('pickup_from', params.pickupFrom)
   if (params.pickupTo) search.set('pickup_to', params.pickupTo)
+  if (params.pickupTimeFrom) search.set('pickup_time_from', params.pickupTimeFrom)
+  if (params.pickupTimeTo) search.set('pickup_time_to', params.pickupTimeTo)
   if (params.excludeAllergens?.length) {
     search.set('exclude_allergens', params.excludeAllergens.join(','))
   }
@@ -97,6 +102,7 @@ function makeSearchParams(params: CatalogueSearchParams) {
   if (params.radiusKm !== undefined && params.location) {
     search.set('radius_km', String(params.radiusKm))
   }
+  if (params.nearby !== undefined) search.set('nearby', String(params.nearby))
   if (params.sort) search.set('sort', params.sort)
   if (params.cursor) search.set('cursor', params.cursor)
   search.set('limit', String(params.limit ?? 50))
@@ -232,11 +238,17 @@ export const catalogueService = {
     params: CatalogueSearchParams,
     categories: CatalogueFilters['categories'] = [],
     signal?: AbortSignal,
-  ): Promise<{ items: DiscoveryOffer[]; hasMore: boolean; nextCursor?: string }> {
+  ): Promise<{
+    items: DiscoveryOffer[]
+    totalCount?: number
+    hasMore: boolean
+    nextCursor?: string
+  }> {
     const query = makeSearchParams(params)
     const page = await apiRequest<CatalogueOfferListDto>(`/offers?${query}`, { signal })
     return {
       items: mapOfferList(page, categories),
+      totalCount: page.total_count,
       hasMore: page.has_more,
       nextCursor: page.next_cursor,
     }

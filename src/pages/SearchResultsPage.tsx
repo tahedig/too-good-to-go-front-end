@@ -18,9 +18,11 @@ import { DiscoveryFiltersSheet } from '@/features/discovery/components/Discovery
 import {
   activeFilterCount as countActiveFilters,
   baseDiscoveryFilters as defaultFilters,
+  filterHourFromTime,
+  filterHourToTime,
   formatFilterHour as formatHour,
   isCatalogueSort as isSortOrder,
-  pickupDateTime,
+  pickupDayBounds,
   readDiscoveryFilters as readFilters,
   writeDiscoveryFilters as writeFilters,
   type DiscoveryFilters,
@@ -168,9 +170,19 @@ export default function SearchResultsPage() {
       ...defaultFilters,
       minPrice: filterData?.price.min ?? defaultFilters.minPrice,
       maxPrice: filterData?.price.max ?? defaultFilters.maxPrice,
-      sort: location ? ('nearest' as const) : ('newest' as const),
+      startHour: filterData
+        ? filterHourFromTime(filterData.pickup_time.min, defaultFilters.startHour)
+        : defaultFilters.startHour,
+      endHour: filterData
+        ? filterHourFromTime(filterData.pickup_time.max, defaultFilters.endHour)
+        : defaultFilters.endHour,
+      sort: query
+        ? ('relevance' as const)
+        : location
+          ? ('nearest' as const)
+          : ('newest' as const),
     }),
-    [filterData, location],
+    [filterData, location, query],
   )
   const filters = useMemo(() => readFilters(searchParams, defaults), [defaults, searchParams])
   const [draftFilters, setDraftFilters] = useState(defaultFilters)
@@ -178,6 +190,7 @@ export default function SearchResultsPage() {
   const [offers, setOffers] = useState<DiscoveryOffer[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [nextCursor, setNextCursor] = useState<string | undefined>(undefined)
+  const [totalCount, setTotalCount] = useState<number>()
   const [pagination, setPagination] = useState<{ filterKey: string; cursor?: string }>({
     filterKey: '',
     cursor: undefined,
@@ -257,29 +270,32 @@ export default function SearchResultsPage() {
       .then(() => {
         if (controller.signal.aborted) return undefined
         if (isNextPage) setLoadingMore(true)
-        else setLoading(true)
+        else {
+          setLoading(true)
+          setTotalCount(undefined)
+        }
         setLoadError('')
         const sort: CatalogueSort =
           filters.sort === 'nearest' && !location ? 'newest' : filters.sort
         const supportedAllergens = filters.excludedAllergens.filter((allergen) =>
           filterData.allergens.some((option) => option.value === allergen),
         )
-        const pickupDay =
-          filters.pickupDay === 'any' &&
-          (filters.startHour !== defaults.startHour || filters.endHour !== defaults.endHour)
-            ? 'today'
-            : filters.pickupDay
+        const pickupBounds = pickupDayBounds(filters.pickupDay, filterData.timezone)
+        const hasTimeFilter =
+          filters.startHour !== defaults.startHour || filters.endHour !== defaults.endHour
         return catalogueService.searchPage(
           {
             q: query || undefined,
             categoryIds: filters.categoryIds.length ? filters.categoryIds : undefined,
             priceMin: filters.minPrice,
             priceMax: filters.maxPrice,
-            pickupFrom: pickupDateTime(pickupDay, filters.startHour),
-            pickupTo: pickupDateTime(pickupDay, filters.endHour),
+            pickupFrom: pickupBounds?.from,
+            pickupTo: pickupBounds?.to,
+            pickupTimeFrom: hasTimeFilter ? filterHourToTime(filters.startHour) : undefined,
+            pickupTimeTo: hasTimeFilter ? filterHourToTime(filters.endHour) : undefined,
             excludeAllergens: supportedAllergens,
             location,
-            radiusKm: location && filters.nearby ? 5 : undefined,
+            nearby: location ? filters.nearby : undefined,
             sort,
             cursor: activeCursor,
             limit: 20,
@@ -291,6 +307,7 @@ export default function SearchResultsPage() {
       .then((page) => {
         if (controller.signal.aborted || !page) return
         setOffers((prev) => (isNextPage ? [...prev, ...page.items] : page.items))
+        if (!isNextPage) setTotalCount(page.totalCount)
         setHasMore(page.hasMore)
         setNextCursor(page.nextCursor)
         setSavedOffers((prev) => ({
@@ -504,11 +521,19 @@ export default function SearchResultsPage() {
         )}
 
         <div className="flex flex-col gap-3 border-b border-border-default pb-4 sm:flex-row sm:items-center sm:justify-between">
-          {query.trim() && (
-            <p className="text-body-md text-text-secondary">
-              نتیجه برای <span className="font-semibold text-primary">«{query.trim()}»</span>
-            </p>
-          )}
+          <p className="text-body-md text-text-secondary">
+            {totalCount !== undefined && (
+              <span className="font-semibold text-primary">
+                {totalCount.toLocaleString('fa-IR')} نتیجه
+              </span>
+            )}
+            {query.trim() && (
+              <>
+                {totalCount !== undefined ? ' برای ' : 'نتیجه برای '}
+                <span className="font-semibold text-primary">«{query.trim()}»</span>
+              </>
+            )}
+          </p>
 
           <div className="relative ml-auto w-fit shrink-0">
             <select
@@ -619,6 +644,16 @@ export default function SearchResultsPage() {
         categories={categories}
         allergens={allergenOptions}
         priceRange={filterData?.price ?? { min: 0, max: 160000 }}
+        timeRange={{
+          min: defaults.startHour,
+          max: defaults.endHour,
+          step: (filterData?.pickup_time.step_minutes ?? 60) / 60,
+        }}
+        pickupDayRange={{
+          min: filterData?.pickup_day_range.min_days_ahead ?? 0,
+          max: filterData?.pickup_day_range.max_days_ahead ?? 2,
+        }}
+        nearbyRadiusKm={filterData?.nearby_radius_km ?? 5}
         hasLocation={Boolean(location)}
       />
     </div>

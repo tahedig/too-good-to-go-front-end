@@ -11,6 +11,7 @@ import {
 } from '@/features/discovery/filters'
 
 type PriceRange = { min: number; max: number }
+type TimeRange = { min: number; max: number; step: number }
 
 interface DiscoveryFiltersSheetProps {
   open: boolean
@@ -22,6 +23,9 @@ interface DiscoveryFiltersSheetProps {
   categories: HomeCategoryDto[]
   allergens: FilterOptionDto[]
   priceRange: PriceRange
+  timeRange: TimeRange
+  pickupDayRange: { min: number; max: number }
+  nearbyRadiusKm: number
   hasLocation: boolean
 }
 
@@ -85,6 +89,7 @@ function DualRange({
   step,
   minLabel,
   maxLabel,
+  minimumGap = 0,
   onChange,
 }: {
   min: number
@@ -94,6 +99,7 @@ function DualRange({
   step: number
   minLabel: string
   maxLabel: string
+  minimumGap?: number
   onChange: (min: number, max: number) => void
 }) {
   const span = Math.max(ceiling - floor, 1)
@@ -119,7 +125,9 @@ function DualRange({
           max={ceiling}
           step={step}
           value={min}
-          onChange={(event) => onChange(Math.min(Number(event.target.value), max), max)}
+          onChange={(event) =>
+            onChange(Math.min(Number(event.target.value), max - minimumGap), max)
+          }
           className="pointer-events-none absolute inset-0 z-10 h-11 w-full appearance-none bg-transparent accent-primary [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-primary [&::-moz-range-thumb]:bg-surface [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-primary [&::-webkit-slider-thumb]:bg-surface"
         />
         <input
@@ -129,7 +137,9 @@ function DualRange({
           max={ceiling}
           step={step}
           value={max}
-          onChange={(event) => onChange(min, Math.max(Number(event.target.value), min))}
+          onChange={(event) =>
+            onChange(min, Math.max(Number(event.target.value), min + minimumGap))
+          }
           className="pointer-events-none absolute inset-0 z-20 h-11 w-full appearance-none bg-transparent accent-primary [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-primary [&::-moz-range-thumb]:bg-surface [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-primary [&::-webkit-slider-thumb]:bg-surface"
         />
       </div>
@@ -150,10 +160,10 @@ function SelectedChip({ label, onClear }: { label: string; onClear: () => void }
   )
 }
 
-const dayOptions: Array<{ value: Exclude<PickupDay, 'any'>; label: string }> = [
-  { value: 'today', label: 'امروز' },
-  { value: 'tomorrow', label: 'فردا' },
-  { value: 'day-after', label: 'پس‌فردا' },
+const dayOptions: Array<{ value: Exclude<PickupDay, 'any'>; label: string; offset: number }> = [
+  { value: 'today', label: 'امروز', offset: 0 },
+  { value: 'tomorrow', label: 'فردا', offset: 1 },
+  { value: 'day-after', label: 'پس‌فردا', offset: 2 },
 ]
 
 export function DiscoveryFiltersSheet({
@@ -166,8 +176,14 @@ export function DiscoveryFiltersSheet({
   categories,
   allergens,
   priceRange,
+  timeRange,
+  pickupDayRange,
+  nearbyRadiusKm,
   hasLocation,
 }: DiscoveryFiltersSheetProps) {
+  const availableDays = dayOptions.filter(
+    (day) => day.offset >= pickupDayRange.min && day.offset <= pickupDayRange.max,
+  )
   const selectedCategories = categories.filter((category) =>
     filters.categoryIds.includes(category.id),
   )
@@ -190,7 +206,8 @@ export function DiscoveryFiltersSheet({
 
   const selectedPrice =
     filters.minPrice !== priceRange.min || filters.maxPrice !== priceRange.max
-  const selectedTime = filters.startHour !== 9 || filters.endHour !== 23
+  const selectedTime =
+    filters.startHour !== timeRange.min || filters.endHour !== timeRange.max
 
   return (
     <Modal
@@ -238,14 +255,14 @@ export function DiscoveryFiltersSheet({
           {filters.nearby && <SelectedChip label="نزدیک‌ها" onClear={() => update({ nearby: false })} />}
           {filters.pickupDay !== 'any' && (
             <SelectedChip
-              label={dayOptions.find((day) => day.value === filters.pickupDay)?.label ?? ''}
+              label={availableDays.find((day) => day.value === filters.pickupDay)?.label ?? ''}
               onClear={() => update({ pickupDay: 'any' })}
             />
           )}
           {selectedTime && (
             <SelectedChip
               label={`${formatFilterHour(filters.startHour)} تا ${formatFilterHour(filters.endHour)}`}
-              onClear={() => update({ startHour: 9, endHour: 23 })}
+              onClear={() => update({ startHour: timeRange.min, endHour: timeRange.max })}
             />
           )}
           {selectedAllergens.map((allergen) => (
@@ -298,7 +315,7 @@ export function DiscoveryFiltersSheet({
       <fieldset className="space-y-4 border-b border-border-default pb-6">
         <legend className="mb-4 text-title-sm text-primary sm:text-title-md">زمان تحویل</legend>
         <div className="flex flex-wrap gap-2 sm:hidden">
-          {dayOptions.map((day) => (
+          {availableDays.map((day) => (
             <ToggleChip
               key={day.value}
               label={day.label}
@@ -311,11 +328,12 @@ export function DiscoveryFiltersSheet({
         </div>
         <p className="text-body-md text-primary sm:hidden">بازهٔ زمانی</p>
         <DualRange
-          floor={0}
-          ceiling={23}
+          floor={timeRange.min}
+          ceiling={timeRange.max}
           min={filters.startHour}
           max={filters.endHour}
-          step={1}
+          step={timeRange.step}
+          minimumGap={timeRange.step}
           minLabel={`از ${formatFilterHour(filters.startHour)}`}
           maxLabel={`تا ${formatFilterHour(filters.endHour)}`}
           onChange={(startHour, endHour) => update({ startHour, endHour })}
@@ -328,7 +346,7 @@ export function DiscoveryFiltersSheet({
       <fieldset className="space-y-3 border-b border-border-default pb-6">
         <legend className="mb-3 text-title-sm text-primary sm:text-title-md">نزدیکی</legend>
         <CheckboxOption
-          label="فقط پیشنهادهای نزدیک من"
+          label={`فقط پیشنهادهای نزدیک من (تا ${nearbyRadiusKm.toLocaleString('fa-IR')} کیلومتر)`}
           checked={filters.nearby}
           disabled={!hasLocation}
           onChange={() => update({ nearby: !filters.nearby })}

@@ -10,6 +10,7 @@ import { DiscoveryMapPreview } from '@/features/discovery/components/DiscoveryMa
 import { DiscoveryFiltersSheet } from '@/features/discovery/components/DiscoveryFiltersSheet'
 import {
   baseDiscoveryFilters,
+  filterHourFromTime,
   writeDiscoveryFilters,
   type DiscoveryFilters,
 } from '@/features/discovery/filters'
@@ -175,6 +176,12 @@ export default function HomePage() {
       ...baseDiscoveryFilters,
       minPrice: filterData?.price.min ?? baseDiscoveryFilters.minPrice,
       maxPrice: filterData?.price.max ?? baseDiscoveryFilters.maxPrice,
+      startHour: filterData
+        ? filterHourFromTime(filterData.pickup_time.min, baseDiscoveryFilters.startHour)
+        : baseDiscoveryFilters.startHour,
+      endHour: filterData
+        ? filterHourFromTime(filterData.pickup_time.max, baseDiscoveryFilters.endHour)
+        : baseDiscoveryFilters.endHour,
       sort: catalogueService.getLocation() ? ('nearest' as const) : ('newest' as const),
     }),
     [filterData],
@@ -275,6 +282,16 @@ export default function HomePage() {
         categories={filterData?.categories ?? []}
         allergens={filterData?.allergens ?? []}
         priceRange={filterData?.price ?? { min: 0, max: 160000 }}
+        timeRange={{
+          min: filterDefaults.startHour,
+          max: filterDefaults.endHour,
+          step: (filterData?.pickup_time.step_minutes ?? 60) / 60,
+        }}
+        pickupDayRange={{
+          min: filterData?.pickup_day_range.min_days_ahead ?? 0,
+          max: filterData?.pickup_day_range.max_days_ahead ?? 2,
+        }}
+        nearbyRadiusKm={filterData?.nearby_radius_km ?? 5}
         hasLocation={Boolean(catalogueService.getLocation())}
       />
     </div>

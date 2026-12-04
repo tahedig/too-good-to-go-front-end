@@ -21,19 +21,32 @@ export const baseDiscoveryFilters: DiscoveryFilters = {
   maxPrice: 160000,
   nearby: false,
   pickupDay: 'any',
-  startHour: 9,
+  startHour: 8,
   endHour: 23,
   excludedAllergens: [],
 }
 
-const sortValues: CatalogueSort[] = ['nearest', 'price_asc', 'price_desc', 'newest']
+const sortValues: CatalogueSort[] = ['relevance', 'nearest', 'price_asc', 'price_desc', 'newest']
 
 export function isCatalogueSort(value: string | null): value is CatalogueSort {
   return sortValues.some((option) => option === value)
 }
 
 export function formatFilterHour(hour: number): string {
-  return `${hour.toLocaleString('fa-IR', { minimumIntegerDigits: 2, useGrouping: false })}:۰۰`
+  const minutes = Math.round(hour * 60)
+  const value = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  return value.replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)])
+}
+
+export function filterHourFromTime(value: string, fallback: number): number {
+  const match = /^(\d{2}):(\d{2})$/.exec(value)
+  if (!match) return fallback
+  return Number(match[1]) + Number(match[2]) / 60
+}
+
+export function filterHourToTime(hour: number): string {
+  const minutes = Math.round(hour * 60)
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 }
 
 export function readDiscoveryFilters(
@@ -47,7 +60,12 @@ export function readDiscoveryFilters(
     return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
   }
   const minPrice = numberParam('minPrice', defaults.minPrice, defaults.minPrice, defaults.maxPrice)
-  const startHour = numberParam('start', defaults.startHour, 0, 22)
+  const startHour = numberParam(
+    'start',
+    defaults.startHour,
+    0,
+    Math.max(0, defaults.endHour - 0.5),
+  )
   const sort = params.get('sort')
   const pickupDay = params.get('day')
 
@@ -68,7 +86,10 @@ export function readDiscoveryFilters(
         ? pickupDay
         : 'any',
     startHour,
-    endHour: Math.max(startHour, numberParam('end', defaults.endHour, 1, 23)),
+    endHour: Math.max(
+      startHour + 0.5,
+      numberParam('end', defaults.endHour, defaults.startHour + 0.5, 23),
+    ),
     excludedAllergens: (params.get('allergens') ?? '').split(',').filter(Boolean),
   }
 }
@@ -104,27 +125,47 @@ export function writeDiscoveryFilters(
   return next
 }
 
-export function pickupDateTime(day: PickupDay, hour: number): string | undefined {
+export function pickupDayBounds(
+  day: PickupDay,
+  timeZone = 'Asia/Tehran',
+): { from: string; to: string } | undefined {
   if (day === 'any') return undefined
   const offset = day === 'today' ? 0 : day === 'tomorrow' ? 1 : 2
   const now = new Date()
   const tehranParts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tehran',
+    timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(now)
   const parts = Object.fromEntries(tehranParts.map((part) => [part.type, part.value]))
   const date = new Date(`${parts.year}-${parts.month}-${parts.day}T12:00:00+03:30`)
-  date.setUTCDate(date.getUTCDate() + offset)
-  const targetParts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tehran',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date)
-  const target = Object.fromEntries(targetParts.map((part) => [part.type, part.value]))
-  return `${target.year}-${target.month}-${target.day}T${String(hour).padStart(2, '0')}:00:00+03:30`
+  const formatDate = (dayOffset: number) => {
+    const targetDate = new Date(date)
+    targetDate.setUTCDate(targetDate.getUTCDate() + dayOffset)
+    const targetParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(targetDate)
+    const target = Object.fromEntries(targetParts.map((part) => [part.type, part.value]))
+    return `${target.year}-${target.month}-${target.day}`
+  }
+  const offsetName = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    timeZoneName: 'longOffset',
+  })
+    .formatToParts(date)
+    .find((part) => part.type === 'timeZoneName')?.value
+  const offsetMatch = /^GMT([+-])(\d{2}):(\d{2})$/.exec(offsetName ?? '')
+  const offsetText = offsetMatch
+    ? `${offsetMatch[1]}${offsetMatch[2]}:${offsetMatch[3]}`
+    : '+03:30'
+  return {
+    from: `${formatDate(offset)}T00:00:00${offsetText}`,
+    to: `${formatDate(offset + 1)}T00:00:00${offsetText}`,
+  }
 }
 
 export function activeFilterCount(filters: DiscoveryFilters, defaults: DiscoveryFilters): number {
