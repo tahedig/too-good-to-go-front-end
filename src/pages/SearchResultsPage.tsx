@@ -3,10 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight,
   ChevronDown,
-  MapPin,
   Search,
   SlidersHorizontal,
-  UserRound,
   WifiOff,
   X,
 } from 'lucide-react'
@@ -14,6 +12,7 @@ import { Button } from '@/components/ui/Button'
 import { FoodListingCard } from '@/components/ui/FoodListingCard'
 import { SearchField } from '@/components/ui/SearchField'
 import { InlineAlert } from '@/components/ui/InlineAlert'
+import { CustomerHeader } from '@/components/customer/CustomerHeader'
 import { DiscoveryFiltersSheet } from '@/features/discovery/components/DiscoveryFiltersSheet'
 import {
   activeFilterCount as countActiveFilters,
@@ -33,51 +32,6 @@ import type { CatalogueSort } from '@/types/catalogueTypes'
 import { formatPrice } from '@/lib/format'
 
 const DEBOUNCE_MS = 350
-function SearchHeader() {
-  return (
-    <header className="border-b border-border-default">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:h-20 sm:px-8 lg:px-20">
-        <div className="flex items-center gap-2 sm:gap-4">
-          <Link
-            to="/"
-            aria-label="بازگشت به اکتشاف"
-            className="grid size-11 place-items-center rounded-md text-primary hover:bg-surface-secondary"
-          >
-            <ArrowRight strokeWidth={1.75} />
-          </Link>
-          <Link
-            to="/map"
-            className="inline-flex items-center gap-2 text-caption text-text-secondary sm:text-body-md"
-          >
-            <MapPin className="size-5 text-primary" strokeWidth={1.75} />
-            <span>انتخاب محدوده</span>
-          </Link>
-        </div>
-
-        <Link to="/" className="text-title-lg font-bold text-primary sm:text-title-xl">
-          ته‌دیگ
-        </Link>
-
-        <div className="flex items-center gap-2">
-          <Link
-            to="/map"
-            className="hidden min-h-11 items-center gap-2 rounded-md px-3 text-label-md text-primary hover:bg-surface-secondary sm:inline-flex"
-          >
-            <MapPin className="size-5" strokeWidth={1.75} />
-            نقشه
-          </Link>
-          <Link
-            to="/profile"
-            aria-label="پروفایل"
-            className="grid size-11 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
-          >
-            <UserRound strokeWidth={1.75} />
-          </Link>
-        </div>
-      </div>
-    </header>
-  )
-}
 
 function ActiveFilter({ label, onClear }: { label: string; onClear: () => void }) {
   return (
@@ -380,7 +334,7 @@ export default function SearchResultsPage() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-background text-text-primary">
-      <SearchHeader />
+      <CustomerHeader />
 
       <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 pb-28 pt-5 sm:gap-8 sm:px-6 sm:pb-12 sm:pt-8 lg:px-8">
         <section className="space-y-4">

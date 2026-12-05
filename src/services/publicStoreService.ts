@@ -35,6 +35,7 @@ export const publicStoreService = {
       statusLabel: dto.status_badge,
       heroImageSrc: dto.cover_image_url,
       address: dto.pickup_address,
+      locationLabel: [dto.city, dto.district].filter(Boolean).join('، ') || dto.pickup_address,
       location: dto.location,
       openingHours: dto.working_hours_schedule.map(({ days, hours }) => ({ days, hours })),
       pickupGuide: dto.pickup_instructions,

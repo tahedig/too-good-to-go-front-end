@@ -32,8 +32,18 @@ export function DiscoveryMapCanvas({
   const maxLatitude = Math.max(...latitudes)
   const minLongitude = Math.min(...longitudes)
   const maxLongitude = Math.max(...longitudes)
-  const latitudeRange = maxLatitude - minLatitude || 1
-  const longitudeRange = maxLongitude - minLongitude || 1
+  const latitudeRange = maxLatitude - minLatitude
+  const longitudeRange = maxLongitude - minLongitude
+  const topForLatitude = (latitude: number) =>
+    latitudeRange === 0 ? 50 : 10 + ((maxLatitude - latitude) / latitudeRange) * 80
+  const leftForLongitude = (longitude: number) =>
+    longitudeRange === 0 ? 50 : 10 + ((longitude - minLongitude) / longitudeRange) * 80
+  const centerPosition = center
+    ? {
+        top: topForLatitude(center.latitude),
+        left: leftForLongitude(center.longitude),
+      }
+    : undefined
 
   return (
     <div
@@ -60,8 +70,8 @@ export function DiscoveryMapCanvas({
 
       {!disabled &&
         locations.map(({ offer, latitude, longitude }) => {
-          const top = 10 + ((maxLatitude - latitude) / latitudeRange) * 80
-          const left = 10 + ((longitude - minLongitude) / longitudeRange) * 80
+          const top = topForLatitude(latitude)
+          const left = leftForLongitude(longitude)
           const selected = offer.id === selectedOfferId
           return (
             <button
@@ -85,10 +95,13 @@ export function DiscoveryMapCanvas({
 
       {!disabled && (
         <>
-          <span
-            aria-hidden="true"
-            className="absolute left-[47%] top-[64%] z-10 size-4 rounded-full border-[3px] border-white bg-[#527fca] shadow-2"
-          />
+          {centerPosition && (
+            <span
+              aria-hidden="true"
+              className="absolute z-10 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-[#527fca] shadow-2"
+              style={{ top: `${centerPosition.top}%`, left: `${centerPosition.left}%` }}
+            />
+          )}
           <button
             type="button"
             onClick={onRecenter}

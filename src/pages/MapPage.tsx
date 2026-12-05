@@ -1,13 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Map as MapIcon, MapPin, SlidersHorizontal, UserRound } from 'lucide-react'
+import { ArrowRight, Map as MapIcon, MapPin, SlidersHorizontal } from 'lucide-react'
+import { CustomerHeader } from '@/components/customer/CustomerHeader'
 import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Modal } from '@/components/ui/Modal'
 import { Radio } from '@/components/ui/Radio'
 import { SearchField } from '@/components/ui/SearchField'
 import { DiscoveryMapCanvas } from '@/features/discovery/components/DiscoveryMapCanvas'
-import { catalogueService, type CatalogueFilters } from '@/services/catalogueService'
+import { LocationSearchPanel } from '@/features/discovery/components/LocationSearchPanel'
+import {
+  catalogueService,
+  type CatalogueFilters,
+  type LocationLookupItem,
+} from '@/services/catalogueService'
 import type { DiscoveryLocation, DiscoveryOffer } from '@/types/discoveryTypes'
 import { formatDistanceKm, formatPrice } from '@/lib/format'
 import { publicStorePath } from '@/lib/publicStorePath'
@@ -19,59 +25,10 @@ const sortOptions = [
 
 type SortOrder = (typeof sortOptions)[number]['value']
 
-function MapHeader({
-  hasLocation,
-  onClearLocation,
-}: {
-  hasLocation: boolean
-  onClearLocation: () => void
-}) {
-  return (
-    <header className="border-b border-border-default bg-background">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:h-20 sm:px-8 lg:px-20">
-        <div className="flex items-center gap-3">
-          {hasLocation ? (
-            <button
-              type="button"
-              onClick={onClearLocation}
-              className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-body-md text-primary hover:bg-surface-secondary"
-              aria-label="تغییر محدوده‌ی انتخاب‌شده"
-            >
-              <MapPin className="size-6" strokeWidth={1.75} />
-              <span>موقعیت انتخاب‌شده</span>
-            </button>
-          ) : (
-            <span className="inline-flex min-h-11 items-center gap-2 px-2 text-body-md text-text-secondary">
-              <MapPin className="size-6 text-primary" strokeWidth={1.75} />
-              <span className="hidden sm:inline">موقعیت انتخاب نشده</span>
-            </span>
-          )}
-        </div>
-
-        <Link to="/" className="text-title-lg font-bold text-primary sm:text-title-xl">
-          ته‌دیگ
-        </Link>
-
-        <Link
-          to="/profile"
-          aria-label="پروفایل"
-          className="grid size-11 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
-        >
-          <UserRound strokeWidth={1.75} />
-        </Link>
-      </div>
-    </header>
-  )
-}
-
 function LocationRequired({
-  onChoose,
-  error,
-  onRetry,
+  children,
 }: {
-  onChoose: () => void
-  error: string
-  onRetry: () => void
+  children: ReactNode
 }) {
   return (
     <div className="mx-auto grid w-full max-w-[1180px] gap-6 px-4 pb-28 pt-6 sm:px-6 sm:pb-12 lg:min-h-[calc(100vh-160px)] lg:grid-cols-[400px_minmax(0,1fr)] lg:items-center lg:gap-16 lg:px-20 lg:py-12">
@@ -83,23 +40,7 @@ function LocationRequired({
         <p className="text-body-md text-text-secondary">
           با انتخاب محدوده، فروشگاه‌ها و پیشنهادهای نزدیک به تو روی نقشه نمایش داده می‌شوند.
         </p>
-        {error && (
-          <InlineAlert tone="error">
-            {error}
-            <Button variant="secondary" size="sm" onClick={onRetry}>
-              تلاش دوباره
-            </Button>
-          </InlineAlert>
-        )}
-        <Button
-          variant="secondary"
-          fullWidth
-          onClick={onChoose}
-          icon={<MapPin strokeWidth={1.75} />}
-          className="h-[52px]"
-        >
-          انتخاب موقعیت
-        </Button>
+        <div className="w-full text-start">{children}</div>
       </div>
       <div className="order-1 h-[220px] lg:order-2 lg:h-[420px]">
         <DiscoveryMapCanvas offers={[]} disabled />
@@ -159,6 +100,12 @@ export default function MapPage() {
   const [selectedCategory, setSelectedCategory] = useState('همه')
   const [sortOrder, setSortOrder] = useState<SortOrder>('distance')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [locationPickerOpen, setLocationPickerOpen] = useState(false)
+  const [locationQuery, setLocationQuery] = useState('')
+  const [locationResults, setLocationResults] = useState<LocationLookupItem[]>([])
+  const [searchingLocations, setSearchingLocations] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [locationSearchError, setLocationSearchError] = useState('')
   const [selectedOfferId, setSelectedOfferId] = useState<string>()
   const [recentered, setRecentered] = useState(false)
   const [filterData, setFilterData] = useState<CatalogueFilters>()
@@ -167,6 +114,55 @@ export default function MapPage() {
   const [loadError, setLoadError] = useState('')
   const [locationError, setLocationError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(
+    () =>
+      catalogueService.onLocationChange(() => {
+        setLocation(catalogueService.getLocation())
+      }),
+    [],
+  )
+
+  useEffect(() => {
+    if (!recentered) return
+    const timer = window.setTimeout(() => setRecentered(false), 2500)
+    return () => window.clearTimeout(timer)
+  }, [recentered])
+
+  useEffect(() => {
+    const trimmed = locationQuery.trim()
+    if (!trimmed) {
+      setLocationResults([])
+      setLocationSearchError('')
+      setSearchingLocations(false)
+      return
+    }
+
+    setLocationResults([])
+    setSearchingLocations(true)
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      setLocationSearchError('')
+      void catalogueService
+        .searchLocations(trimmed, controller.signal)
+        .then(setLocationResults)
+        .catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === 'AbortError') return
+          setLocationResults([])
+          setLocationSearchError(
+            error instanceof Error ? error.message : 'جستجوی موقعیت انجام نشد.',
+          )
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearchingLocations(false)
+        })
+    }, 300)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [locationQuery])
 
   useEffect(() => {
     let active = true
@@ -222,25 +218,75 @@ export default function MapPage() {
     }
   }, [filterData, location, reloadKey, selectedCategory])
 
-  function chooseLocation() {
+  function applyLocation(result: LocationLookupItem, showFeedback = false) {
+    const nextLocation: DiscoveryLocation = {
+      latitude: result.latitude,
+      longitude: result.longitude,
+      label: result.location_name,
+    }
+    setLocation(nextLocation)
+    setLocationError('')
+    setLocationSearchError('')
+    setLocationPickerOpen(false)
+    setLocationQuery('')
+    setRecentered(showFeedback)
+    void catalogueService
+      .savePreferredLocation(nextLocation, result.location_name)
+      .catch(() =>
+        setLocationError(
+          'موقعیت روی این دستگاه ذخیره شد، اما همگام‌سازی آن با حساب کاربری انجام نشد.',
+        ),
+      )
+  }
+
+  function chooseLocation(showFeedback = false) {
     if (!navigator.geolocation) {
       setLocationError('مرورگر شما امکان دریافت موقعیت مکانی را ندارد.')
       return
     }
     setLocationError('')
+    setLocationSearchError('')
+    setLocating(true)
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         const nextLocation = {
           latitude: coords.latitude,
           longitude: coords.longitude,
         }
-        catalogueService.saveLocation(nextLocation)
-        setLocation(nextLocation)
+        void catalogueService
+          .reverseGeocodeLocation(nextLocation)
+          .then((result) => applyLocation(result, showFeedback))
+          .catch((error: unknown) =>
+            setLocationSearchError(
+              error instanceof Error
+                ? error.message
+                : 'نام این موقعیت از روی مختصات پیدا نشد.',
+            ),
+          )
+          .finally(() => setLocating(false))
       },
-      () => setLocationError('دریافت موقعیت مکانی انجام نشد. دسترسی مکان‌یابی را بررسی کنید.'),
+      () => {
+        setLocating(false)
+        setLocationSearchError(
+          'دریافت موقعیت مکانی انجام نشد. دسترسی مکان‌یابی را بررسی کنید.',
+        )
+      },
       { enableHighAccuracy: false, timeout: 10000 },
     )
   }
+
+  const locationPicker = (
+    <LocationSearchPanel
+      query={locationQuery}
+      onQueryChange={setLocationQuery}
+      results={locationResults}
+      searching={searchingLocations}
+      locating={locating}
+      error={locationSearchError}
+      onSelect={(result) => applyLocation(result)}
+      onUseCurrentLocation={() => chooseLocation()}
+    />
+  )
 
   const visibleOffers = useMemo(() => {
     const search = query.trim().toLocaleLowerCase()
@@ -265,33 +311,33 @@ export default function MapPage() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-background text-text-primary">
-      <MapHeader
-        hasLocation={Boolean(location)}
-        onClearLocation={() => {
-          catalogueService.clearLocation()
-          setLocation(undefined)
-        }}
-      />
+      <CustomerHeader />
 
       {!location ? (
-        <LocationRequired
-          onChoose={chooseLocation}
-          error={locationError || (!filterData ? loadError : '')}
-          onRetry={() => (locationError ? chooseLocation() : setReloadKey((key) => key + 1))}
-        />
+        <LocationRequired>{locationPicker}</LocationRequired>
       ) : (
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-5 sm:px-6 sm:pb-10 sm:pt-8 lg:px-20">
-          <div className="mb-5 flex items-center gap-3">
-            <Link
-              to="/"
-              aria-label="بازگشت به اکتشاف"
-              className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
+        <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 sm:pb-10 sm:pt-8 lg:px-20">
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <Link
+                to="/"
+                aria-label="بازگشت به اکتشاف"
+                className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
+              >
+                <ArrowRight strokeWidth={1.75} />
+              </Link>
+              <h1 className="min-w-0 flex-1 text-title-lg text-primary sm:text-title-xl">
+                نقشه فروشگاه‌ها
+              </h1>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<MapPin strokeWidth={1.75} />}
+              onClick={() => setLocationPickerOpen(true)}
             >
-              <ArrowRight strokeWidth={1.75} />
-            </Link>
-            <h1 className="min-w-0 flex-1 text-title-lg text-primary sm:text-title-xl">
-              نقشه فروشگاه‌ها
-            </h1>
+              تغییر موقعیت
+            </Button>
           </div>
 
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -344,7 +390,7 @@ export default function MapPage() {
                 center={location}
                 selectedOfferId={selectedOffer?.id}
                 onOfferSelect={(offer) => setSelectedOfferId(offer.id)}
-                onRecenter={() => setRecentered(true)}
+                onRecenter={() => chooseLocation(true)}
               />
               {recentered && (
                 <p
@@ -357,9 +403,9 @@ export default function MapPage() {
             </div>
 
             <aside className="flex min-w-0 flex-col gap-4">
-              {(locationError || loadError) && (
+              {(locationError || locationSearchError || loadError) && (
                 <InlineAlert tone="error">
-                  {locationError || loadError}
+                  {locationError || locationSearchError || loadError}
                   {loadError && (
                     <Button
                       variant="secondary"
@@ -428,6 +474,16 @@ export default function MapPage() {
           </div>
         </main>
       )}
+
+      <Modal
+        open={locationPickerOpen}
+        onClose={() => setLocationPickerOpen(false)}
+        variant="sheet"
+        title="تغییر موقعیت"
+        className="sm:mx-auto sm:w-[640px] sm:max-w-[640px]"
+      >
+        {locationPicker}
+      </Modal>
 
       <Modal
         open={filtersOpen}
