@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import {
-  ArrowRight,
-  ChevronDown,
-  Search,
-  SlidersHorizontal,
-  WifiOff,
-  X,
-} from 'lucide-react'
+import { ArrowRight, ChevronDown, Search, SlidersHorizontal, WifiOff, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { FoodListingCard } from '@/components/ui/FoodListingCard'
 import { SearchField } from '@/components/ui/SearchField'
@@ -130,11 +123,7 @@ export default function SearchResultsPage() {
       endHour: filterData
         ? filterHourFromTime(filterData.pickup_time.max, defaultFilters.endHour)
         : defaultFilters.endHour,
-      sort: query
-        ? ('relevance' as const)
-        : location
-          ? ('nearest' as const)
-          : ('newest' as const),
+      sort: query ? ('relevance' as const) : location ? ('nearest' as const) : ('newest' as const),
     }),
     [filterData, location, query],
   )
@@ -282,7 +271,17 @@ export default function SearchResultsPage() {
     return () => {
       controller.abort()
     }
-  }, [activeCursor, filterData, filters, location, query, reloadKey, userPickedSort])
+  }, [
+    activeCursor,
+    defaults.endHour,
+    defaults.startHour,
+    filterData,
+    filters,
+    location,
+    query,
+    reloadKey,
+    userPickedSort,
+  ])
 
   const results = offers
 

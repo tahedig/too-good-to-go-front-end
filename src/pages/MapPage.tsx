@@ -25,11 +25,7 @@ const sortOptions = [
 
 type SortOrder = (typeof sortOptions)[number]['value']
 
-function LocationRequired({
-  children,
-}: {
-  children: ReactNode
-}) {
+function LocationRequired({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto grid w-full max-w-[1180px] gap-6 px-4 pb-28 pt-6 sm:px-6 sm:pb-12 lg:min-h-[calc(100vh-160px)] lg:grid-cols-[400px_minmax(0,1fr)] lg:items-center lg:gap-16 lg:px-20 lg:py-12">
       <div className="order-2 flex flex-col items-center gap-4 rounded-2xl bg-surface p-6 text-center shadow-1 lg:order-1">
@@ -77,11 +73,7 @@ function SelectedOffer({ offer }: { offer: DiscoveryOffer }) {
           </p>
         </div>
         <Link
-          to={
-            offer.storeId
-              ? publicStorePath(offer.storeId, offer.merchantName)
-              : '/#today-offers'
-          }
+          to={offer.storeId ? publicStorePath(offer.storeId, offer.merchantName) : '/#today-offers'}
           className="inline-flex min-h-11 items-center gap-2 rounded-md border border-primary px-4 text-label-md text-primary transition-colors hover:bg-primary-subtle"
         >
           {offer.storeId ? 'مشاهده فروشگاه' : 'مشاهده پیشنهادها'}
@@ -128,18 +120,16 @@ export default function MapPage() {
     const timer = window.setTimeout(() => setRecentered(false), 2500)
     return () => window.clearTimeout(timer)
   }, [recentered])
-
+  function handleLocationQueryChange(value: string) {
+    setLocationQuery(value)
+    setLocationResults([])
+    setLocationSearchError('')
+    setSearchingLocations(Boolean(value.trim()))
+  }
   useEffect(() => {
     const trimmed = locationQuery.trim()
-    if (!trimmed) {
-      setLocationResults([])
-      setLocationSearchError('')
-      setSearchingLocations(false)
-      return
-    }
+    if (!trimmed) return
 
-    setLocationResults([])
-    setSearchingLocations(true)
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setLocationSearchError('')
@@ -228,7 +218,7 @@ export default function MapPage() {
     setLocationError('')
     setLocationSearchError('')
     setLocationPickerOpen(false)
-    setLocationQuery('')
+    handleLocationQueryChange('')
     setRecentered(showFeedback)
     void catalogueService
       .savePreferredLocation(nextLocation, result.location_name)
@@ -258,18 +248,14 @@ export default function MapPage() {
           .then((result) => applyLocation(result, showFeedback))
           .catch((error: unknown) =>
             setLocationSearchError(
-              error instanceof Error
-                ? error.message
-                : 'نام این موقعیت از روی مختصات پیدا نشد.',
+              error instanceof Error ? error.message : 'نام این موقعیت از روی مختصات پیدا نشد.',
             ),
           )
           .finally(() => setLocating(false))
       },
       () => {
         setLocating(false)
-        setLocationSearchError(
-          'دریافت موقعیت مکانی انجام نشد. دسترسی مکان‌یابی را بررسی کنید.',
-        )
+        setLocationSearchError('دریافت موقعیت مکانی انجام نشد. دسترسی مکان‌یابی را بررسی کنید.')
       },
       { enableHighAccuracy: false, timeout: 10000 },
     )
@@ -278,7 +264,7 @@ export default function MapPage() {
   const locationPicker = (
     <LocationSearchPanel
       query={locationQuery}
-      onQueryChange={setLocationQuery}
+      onQueryChange={handleLocationQueryChange}
       results={locationResults}
       searching={searchingLocations}
       locating={locating}
