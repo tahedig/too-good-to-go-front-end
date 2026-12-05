@@ -27,6 +27,20 @@ type CustomerLocationResponseDto = {
   longitude?: number
 }
 
+export type LocationLookupItem = {
+  id?: string
+  location_name: string
+  city: string
+  district: string
+  address: string
+  latitude: number
+  longitude: number
+}
+
+type LocationSearchResponseDto = {
+  items: Array<LocationLookupItem & { id: string }>
+}
+
 function readStoredLocation(): Partial<DiscoveryLocation> | undefined {
   const raw = localStorage.getItem(LOCATION_STORAGE_KEY)
   if (!raw) return undefined
@@ -218,8 +232,15 @@ export const catalogueService = {
   },
 
   async syncLocationFromAccount() {
+    const currentLocation = this.getLocation()
+    const currentLabel = this.getLocationLabel()
+    if (currentLocation && (!currentLabel || currentLabel === 'موقعیت فعلی')) {
+      const resolved = await this.reverseGeocodeLocation(currentLocation)
+      this.saveLocation(currentLocation, resolved.location_name)
+      return
+    }
+    if (currentLocation && currentLabel) return
     if (!tokenStorage.getToken()) return
-    if (this.getLocation() && this.getLocationLabel()) return
     const response = await apiRequest<CustomerLocationResponseDto>('/customer/location')
     if (response.latitude === undefined || response.longitude === undefined) return
     this.saveLocation(
@@ -239,6 +260,22 @@ export const catalogueService = {
         longitude: location.longitude,
       }),
     })
+  },
+
+  reverseGeocodeLocation(location: DiscoveryLocation, signal?: AbortSignal) {
+    const query = new URLSearchParams({
+      lat: String(location.latitude),
+      lng: String(location.longitude),
+    })
+    return apiRequest<LocationLookupItem>(`/locations/reverse-geocode?${query}`, { signal })
+  },
+
+  async searchLocations(query: string, signal?: AbortSignal) {
+    const params = new URLSearchParams({ q: query.trim(), limit: '10' })
+    const response = await apiRequest<LocationSearchResponseDto>(`/locations/search?${params}`, {
+      signal,
+    })
+    return response.items
   },
 
   async getHomeCategories() {
