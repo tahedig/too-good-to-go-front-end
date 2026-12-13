@@ -1,5 +1,35 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MapPin, UserRound } from 'lucide-react'
+import { catalogueService } from '@/services/catalogueService'
+
+function LocationLink({ compact = false }: { compact?: boolean }) {
+  const [label, setLabel] = useState(() => catalogueService.getLocationLabel())
+
+  useEffect(() => {
+    const refresh = () => setLabel(catalogueService.getLocationLabel())
+    const unsubscribe = catalogueService.onLocationChange(refresh)
+    void catalogueService.syncLocationFromAccount().then(refresh).catch(() => undefined)
+    return unsubscribe
+  }, [])
+
+  const text = label || 'انتخاب محدوده'
+
+  return (
+    <Link
+      to="/map"
+      className={`inline-flex min-w-0 items-center gap-2 rounded-md text-primary hover:bg-surface-secondary ${
+        compact
+          ? 'min-h-11 max-w-[120px] px-2 text-caption min-[380px]:max-w-[170px]'
+          : 'min-h-11 max-w-[260px] px-2 text-body-md'
+      }`}
+      aria-label={label ? `موقعیت انتخاب‌شده: ${label}` : 'انتخاب محدوده'}
+    >
+      <MapPin className="size-5 shrink-0 sm:size-6" strokeWidth={1.75} />
+      <span className="truncate">{text}</span>
+    </Link>
+  )
+}
 
 export function CustomerHeader() {
   return (
@@ -17,14 +47,7 @@ export function CustomerHeader() {
           >
             <UserRound strokeWidth={1.75} />
           </Link>
-          <Link
-            to="/map"
-            className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-label-md text-primary hover:bg-surface-secondary"
-            aria-label="انتخاب محدوده"
-          >
-            <MapPin className="size-6" strokeWidth={1.75} />
-            انتخاب محدوده
-          </Link>
+          <LocationLink compact />
         </div>
       </div>
 
@@ -41,13 +64,7 @@ export function CustomerHeader() {
           >
             <UserRound strokeWidth={1.75} />
           </Link>
-          <Link
-            to="/map"
-            className="flex min-h-11 items-center gap-2 px-2 text-body-md text-primary"
-          >
-            <MapPin className="size-6" strokeWidth={1.75} />
-            انتخاب محدوده
-          </Link>
+          <LocationLink />
         </div>
       </header>
     </div>

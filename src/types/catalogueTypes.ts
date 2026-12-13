@@ -40,6 +40,7 @@ export type CatalogueOfferDetailDto = Omit<CatalogueOfferCardDto, 'image_url' | 
 
 export type CatalogueOfferListDto = {
   items: CatalogueOfferCardDto[]
+  total_count?: number
   has_more: boolean
   next_cursor?: string
 }
@@ -72,6 +73,17 @@ export type CatalogueFiltersResponseDto = {
   }
   sort_options: Array<FilterOptionDto & { value: CatalogueSort }>
   offer_count: number
+  nearby_radius_km: number
+  pickup_time: {
+    min: string
+    max: string
+    step_minutes: number
+  }
+  pickup_day_range: {
+    min_days_ahead: number
+    max_days_ahead: number
+  }
+  timezone: string
 }
 
 export type DiscoveryLocationDto = {

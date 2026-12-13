@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { SlidersHorizontal } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowRight, SlidersHorizontal } from 'lucide-react'
 import { CustomerHeader } from '@/components/customer/CustomerHeader'
 import { Button } from '@/components/ui/Button'
 import { FoodListingCard } from '@/components/ui/FoodListingCard'
@@ -138,6 +138,7 @@ function CollectionFilters({
 }
 
 function CollectionContent({ collection }: { collection: CollectionConfig }) {
+  const navigate = useNavigate()
   const [hasLocation] = useState(() => Boolean(catalogueService.getLocation()))
   const [collectionOffers, setCollectionOffers] = useState<DiscoveryOffer[]>([])
   const [categories, setCategories] = useState<string[]>([])
@@ -235,6 +236,16 @@ function CollectionContent({ collection }: { collection: CollectionConfig }) {
 
       <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-0 sm:px-6 sm:pb-12 sm:pt-4 lg:px-20 lg:pt-12">
         <div className="mb-5 flex items-center gap-3">
+          {collection.id !== 'favorites' && (
+            <button
+              type="button"
+              aria-label="بازگشت"
+              onClick={() => navigate(-1)}
+              className="grid size-11 shrink-0 place-items-center rounded-md border border-border-default bg-surface text-primary hover:bg-surface-secondary"
+            >
+              <ArrowRight strokeWidth={1.75} />
+            </button>
+          )}
           <h1 className="text-title-lg text-primary sm:text-title-xl">{collection.title}</h1>
         </div>
 

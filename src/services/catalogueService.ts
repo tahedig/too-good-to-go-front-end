@@ -16,8 +16,59 @@ import type {
   DiscoverySection,
   DiscoverySectionId,
 } from '@/types/discoveryTypes'
+import { tokenStorage } from '@/services/tokenStorage'
 
 const LOCATION_STORAGE_KEY = 'discovery_location'
+const LOCATION_CHANGED_EVENT = 'tahedig:location-changed'
+
+type CustomerLocationResponseDto = {
+  location_name: string
+  latitude?: number
+  longitude?: number
+}
+
+export type LocationLookupItem = {
+  id?: string
+  location_name: string
+  city: string
+  district: string
+  address: string
+  latitude: number
+  longitude: number
+}
+
+type LocationSearchResponseDto = {
+  items: Array<LocationLookupItem & { id: string }>
+}
+
+function readStoredLocation(): Partial<DiscoveryLocation> | undefined {
+  const raw = localStorage.getItem(LOCATION_STORAGE_KEY)
+  if (!raw) return undefined
+  try {
+    return JSON.parse(raw) as Partial<DiscoveryLocation>
+  } catch {
+    localStorage.removeItem(LOCATION_STORAGE_KEY)
+    return undefined
+  }
+}
+
+function validCoordinates(location?: Partial<DiscoveryLocation>): location is DiscoveryLocation {
+  return Boolean(
+    location &&
+      typeof location.latitude === 'number' &&
+      Number.isFinite(location.latitude) &&
+      location.latitude >= -90 &&
+      location.latitude <= 90 &&
+      typeof location.longitude === 'number' &&
+      Number.isFinite(location.longitude) &&
+      location.longitude >= -180 &&
+      location.longitude <= 180,
+  )
+}
+
+function announceLocationChange() {
+  window.dispatchEvent(new Event(LOCATION_CHANGED_EVENT))
+}
 
 export type CatalogueSearchParams = {
   q?: string
@@ -27,9 +78,12 @@ export type CatalogueSearchParams = {
   priceMax?: number
   pickupFrom?: string
   pickupTo?: string
+  pickupTimeFrom?: string
+  pickupTimeTo?: string
   excludeAllergens?: string[]
   location?: DiscoveryLocation
   radiusKm?: number
+  nearby?: boolean
   sort?: CatalogueSort
   cursor?: string
   limit?: number
@@ -87,6 +141,8 @@ function makeSearchParams(params: CatalogueSearchParams) {
   if (params.priceMax !== undefined) search.set('price_max', String(params.priceMax))
   if (params.pickupFrom) search.set('pickup_from', params.pickupFrom)
   if (params.pickupTo) search.set('pickup_to', params.pickupTo)
+  if (params.pickupTimeFrom) search.set('pickup_time_from', params.pickupTimeFrom)
+  if (params.pickupTimeTo) search.set('pickup_time_to', params.pickupTimeTo)
   if (params.excludeAllergens?.length) {
     search.set('exclude_allergens', params.excludeAllergens.join(','))
   }
@@ -97,6 +153,7 @@ function makeSearchParams(params: CatalogueSearchParams) {
   if (params.radiusKm !== undefined && params.location) {
     search.set('radius_km', String(params.radiusKm))
   }
+  if (params.nearby !== undefined) search.set('nearby', String(params.nearby))
   if (params.sort) search.set('sort', params.sort)
   if (params.cursor) search.set('cursor', params.cursor)
   search.set('limit', String(params.limit ?? 50))
@@ -137,38 +194,88 @@ export const catalogueService = {
   },
 
   getLocation(): DiscoveryLocation | undefined {
-    const raw = localStorage.getItem(LOCATION_STORAGE_KEY)
-    if (!raw) return undefined
-
-    try {
-      const location = JSON.parse(raw) as Partial<DiscoveryLocation>
-      if (
-        typeof location.latitude === 'number' &&
-        Number.isFinite(location.latitude) &&
-        location.latitude >= -90 &&
-        location.latitude <= 90 &&
-        typeof location.longitude === 'number' &&
-        Number.isFinite(location.longitude) &&
-        location.longitude >= -180 &&
-        location.longitude <= 180
-      ) {
-        return { latitude: location.latitude, longitude: location.longitude }
-      }
-    } catch {
-      localStorage.removeItem(LOCATION_STORAGE_KEY)
-      return undefined
+    const location = readStoredLocation()
+    if (!validCoordinates(location)) return undefined
+    return {
+      latitude: location.latitude,
+      longitude: location.longitude,
+      label: typeof location.label === 'string' ? location.label : undefined,
     }
-
-    localStorage.removeItem(LOCATION_STORAGE_KEY)
-    return undefined
   },
 
-  saveLocation(location: DiscoveryLocation) {
-    localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(location))
+  getLocationLabel(): string {
+    const label = readStoredLocation()?.label
+    return typeof label === 'string' && label.trim() ? label.trim() : ''
+  },
+
+  saveLocation(location: DiscoveryLocation, label?: string) {
+    const currentLabel = this.getLocationLabel()
+    localStorage.setItem(
+      LOCATION_STORAGE_KEY,
+      JSON.stringify({
+        latitude: location.latitude,
+        longitude: location.longitude,
+        label: label?.trim() || location.label?.trim() || currentLabel || undefined,
+      }),
+    )
+    announceLocationChange()
   },
 
   clearLocation() {
     localStorage.removeItem(LOCATION_STORAGE_KEY)
+    announceLocationChange()
+  },
+
+  onLocationChange(listener: () => void) {
+    window.addEventListener(LOCATION_CHANGED_EVENT, listener)
+    return () => window.removeEventListener(LOCATION_CHANGED_EVENT, listener)
+  },
+
+  async syncLocationFromAccount() {
+    const currentLocation = this.getLocation()
+    const currentLabel = this.getLocationLabel()
+    if (currentLocation && (!currentLabel || currentLabel === 'موقعیت فعلی')) {
+      const resolved = await this.reverseGeocodeLocation(currentLocation)
+      this.saveLocation(currentLocation, resolved.location_name)
+      return
+    }
+    if (currentLocation && currentLabel) return
+    if (!tokenStorage.getToken()) return
+    const response = await apiRequest<CustomerLocationResponseDto>('/customer/location')
+    if (response.latitude === undefined || response.longitude === undefined) return
+    this.saveLocation(
+      { latitude: response.latitude, longitude: response.longitude },
+      response.location_name,
+    )
+  },
+
+  async savePreferredLocation(location: DiscoveryLocation, label: string) {
+    this.saveLocation(location, label)
+    if (!tokenStorage.getToken()) return
+    await apiRequest<CustomerLocationResponseDto>('/customer/location', {
+      method: 'PUT',
+      body: JSON.stringify({
+        location_name: label,
+        latitude: location.latitude,
+        longitude: location.longitude,
+      }),
+    })
+  },
+
+  reverseGeocodeLocation(location: DiscoveryLocation, signal?: AbortSignal) {
+    const query = new URLSearchParams({
+      lat: String(location.latitude),
+      lng: String(location.longitude),
+    })
+    return apiRequest<LocationLookupItem>(`/locations/reverse-geocode?${query}`, { signal })
+  },
+
+  async searchLocations(query: string, signal?: AbortSignal) {
+    const params = new URLSearchParams({ q: query.trim(), limit: '10' })
+    const response = await apiRequest<LocationSearchResponseDto>(`/locations/search?${params}`, {
+      signal,
+    })
+    return response.items
   },
 
   async getHomeCategories() {
@@ -232,11 +339,17 @@ export const catalogueService = {
     params: CatalogueSearchParams,
     categories: CatalogueFilters['categories'] = [],
     signal?: AbortSignal,
-  ): Promise<{ items: DiscoveryOffer[]; hasMore: boolean; nextCursor?: string }> {
+  ): Promise<{
+    items: DiscoveryOffer[]
+    totalCount?: number
+    hasMore: boolean
+    nextCursor?: string
+  }> {
     const query = makeSearchParams(params)
     const page = await apiRequest<CatalogueOfferListDto>(`/offers?${query}`, { signal })
     return {
       items: mapOfferList(page, categories),
+      totalCount: page.total_count,
       hasMore: page.has_more,
       nextCursor: page.next_cursor,
     }

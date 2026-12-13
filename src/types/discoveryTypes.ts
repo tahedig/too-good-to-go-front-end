@@ -29,7 +29,9 @@ export type DiscoveryOffer = {
   location?: DiscoveryLocationDto
 }
 
-export type DiscoveryLocation = DiscoveryLocationDto
+export type DiscoveryLocation = DiscoveryLocationDto & {
+  label?: string
+}
 
 export type DiscoverySectionId = 'today' | 'popular-nearby' | 'last-chance'
 

@@ -65,6 +65,7 @@ export type PublicStore = {
   statusLabel: string
   heroImageSrc?: string
   address: string
+  locationLabel: string
   location: DiscoveryLocation
   openingHours: Array<{ days: string; hours: string }>
   pickupGuide: string

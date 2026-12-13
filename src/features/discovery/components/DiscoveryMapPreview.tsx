@@ -8,7 +8,7 @@ export function DiscoveryMapPreview() {
         <h1 id="map-heading" className="text-title-md text-primary sm:text-title-lg">
           <span className="sm:hidden">نقشه فروشگاه‌ها</span>
           <span className="hidden sm:inline lg:hidden">نقشه فروشگاه‌ها</span>
-          <span className="hidden lg:inline">اکتشاف</span>
+          <span className="hidden lg:inline">نقشه فروشگاه‌ها</span>
         </h1>
         <Link
           to="/map"

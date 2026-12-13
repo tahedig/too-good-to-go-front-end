@@ -5,28 +5,17 @@ import { CustomerHeader } from '@/components/customer/CustomerHeader'
 import { Button } from '@/components/ui/Button'
 import { FoodListingCard } from '@/components/ui/FoodListingCard'
 import { InlineAlert } from '@/components/ui/InlineAlert'
-import { Modal } from '@/components/ui/Modal'
-import { Radio } from '@/components/ui/Radio'
 import { SearchField } from '@/components/ui/SearchField'
 import { DiscoveryMapPreview } from '@/features/discovery/components/DiscoveryMapPreview'
-import { catalogueService } from '@/services/catalogueService'
+import { DiscoveryFiltersSheet } from '@/features/discovery/components/DiscoveryFiltersSheet'
+import {
+  baseDiscoveryFilters,
+  filterHourFromTime,
+  writeDiscoveryFilters,
+  type DiscoveryFilters,
+} from '@/features/discovery/filters'
+import { catalogueService, type CatalogueFilters } from '@/services/catalogueService'
 import type { DiscoveryOffer, DiscoverySection } from '@/types/discoveryTypes'
-import { toEnglishDigits } from '@/lib/digits'
-
-const sortOptions = [
-  { value: 'distance', label: 'نزدیک‌ترین' },
-  { value: 'price', label: 'ارزان‌ترین' },
-  { value: 'time', label: 'زمان تحویل' },
-]
-
-type SortOrder = (typeof sortOptions)[number]['value']
-
-function pickupTime(pickup: string): number {
-  const time = pickup.match(/[0-9۰-۹]{1,2}:[0-9۰-۹]{2}/)?.[0]
-  if (!time) return Infinity
-  const [hours, minutes] = toEnglishDigits(time).split(':').map(Number)
-  return hours * 60 + minutes
-}
 
 function SearchAndFilters({
   query,
@@ -64,40 +53,6 @@ function SearchAndFilters({
         فیلترها
       </Button>
     </form>
-  )
-}
-
-function CategoryFilters({
-  selected,
-  onSelect,
-  categories,
-}: {
-  selected: string
-  onSelect: (category: string) => void
-  categories: string[]
-}) {
-  return (
-    <div className="hidden flex-wrap gap-2 sm:flex" aria-label="دسته‌بندی پیشنهادها">
-      {categories.map((category) => {
-        const active = selected === category
-        return (
-          <button
-            key={category}
-            type="button"
-            onClick={() => onSelect(category)}
-            aria-pressed={active}
-            className={[
-              'min-h-11 rounded-md border px-4 text-label-md transition-colors',
-              active
-                ? 'border-primary bg-primary-subtle text-primary'
-                : 'border-border-input bg-surface text-primary hover:bg-surface-secondary',
-            ].join(' ')}
-          >
-            {category}
-          </button>
-        )
-      })}
-    </div>
   )
 }
 
@@ -175,12 +130,11 @@ function OfferCarousel({
 export default function HomePage() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState('همه')
-  const [sortOrder, setSortOrder] = useState<SortOrder>('distance')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [filterData, setFilterData] = useState<CatalogueFilters>()
+  const [draftFilters, setDraftFilters] = useState<DiscoveryFilters>(baseDiscoveryFilters)
   const [saved, setSaved] = useState<Record<string, boolean>>({})
   const [sections, setSections] = useState<DiscoverySection[]>([])
-  const [categories, setCategories] = useState<string[]>([])
   const [homeError, setHomeError] = useState('')
   const [favoriteError, setFavoriteError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -194,15 +148,15 @@ export default function HomePage() {
         setLoading(true)
         setHomeError('')
         return Promise.all([
-          catalogueService.getHomeCategories(),
+          catalogueService.getFilters(),
           catalogueService.getHomeSections(catalogueService.getLocation()),
         ])
       })
       .then((response) => {
         if (!active || !response) return
-        const [homeCategories, homeSections] = response
+        const [filters, homeSections] = response
         if (!active) return
-        setCategories(homeCategories.map((category) => category.name))
+        setFilterData(filters)
         setSections(homeSections)
       })
       .catch((error: unknown) => {
@@ -217,25 +171,33 @@ export default function HomePage() {
     }
   }, [reloadKey])
 
-  const visibleSections = useMemo(
-    () =>
-      sections.map((section) => {
-        const search = query.trim().toLocaleLowerCase()
-        const offers = section.offers.filter(
-          (offer) =>
-            !search ||
-            `${offer.merchantName} ${offer.category} ${offer.description}`
-              .toLocaleLowerCase()
-              .includes(search),
-        )
-        if (sortOrder === 'price') offers.sort((a, b) => a.price - b.price)
-        if (sortOrder === 'distance')
-          offers.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
-        if (sortOrder === 'time') offers.sort((a, b) => pickupTime(a.pickup) - pickupTime(b.pickup))
-        return { ...section, offers }
-      }),
-    [query, sections, sortOrder],
+  const filterDefaults = useMemo(
+    () => ({
+      ...baseDiscoveryFilters,
+      minPrice: filterData?.price.min ?? baseDiscoveryFilters.minPrice,
+      maxPrice: filterData?.price.max ?? baseDiscoveryFilters.maxPrice,
+      startHour: filterData
+        ? filterHourFromTime(filterData.pickup_time.min, baseDiscoveryFilters.startHour)
+        : baseDiscoveryFilters.startHour,
+      endHour: filterData
+        ? filterHourFromTime(filterData.pickup_time.max, baseDiscoveryFilters.endHour)
+        : baseDiscoveryFilters.endHour,
+      sort: catalogueService.getLocation() ? ('nearest' as const) : ('newest' as const),
+    }),
+    [filterData],
   )
+
+  function openFilters() {
+    setDraftFilters(filterDefaults)
+    setFiltersOpen(true)
+  }
+
+  function showFilteredResults() {
+    const params = writeDiscoveryFilters(new URLSearchParams(), draftFilters, filterDefaults)
+    if (query.trim()) params.set('q', query.trim())
+    const queryString = params.toString()
+    navigate(`/search${queryString ? `?${queryString}` : ''}`)
+  }
 
   async function updateSaved(id: string, value: boolean) {
     setFavoriteError('')
@@ -261,22 +223,12 @@ export default function HomePage() {
               <SearchAndFilters
                 query={query}
                 onQueryChange={setQuery}
-                onOpenFilters={() => setFiltersOpen(true)}
+                onOpenFilters={openFilters}
                 onSubmitSearch={() =>
                   navigate(
                     query.trim() ? `/search?q=${encodeURIComponent(query.trim())}` : '/search',
                   )
                 }
-              />
-              <CategoryFilters
-                selected={selectedCategory}
-                categories={['همه', ...categories]}
-                onSelect={(category) => {
-                  setSelectedCategory(category)
-                  if (category !== 'همه') {
-                    navigate(`/search?category=${encodeURIComponent(category)}`)
-                  }
-                }}
               />
             </section>
 
@@ -304,7 +256,7 @@ export default function HomePage() {
                   ))}
                 </div>
               ) : (
-                visibleSections.map((section) => (
+                sections.map((section) => (
                   <OfferCarousel
                     key={section.id}
                     id={section.id}
@@ -320,43 +272,28 @@ export default function HomePage() {
         </div>
       </div>
 
-      <Modal
+      <DiscoveryFiltersSheet
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
-        variant="sheet"
-        title="فیلترها"
-        headerAction={
-          <Button
-            variant="tertiary"
-            size="sm"
-            onClick={() => {
-              setSortOrder('distance')
-              setSelectedCategory('همه')
-            }}
-          >
-            پاک کردن همه
-          </Button>
-        }
-        footer={
-          <Button fullWidth onClick={() => setFiltersOpen(false)}>
-            نمایش نتایج
-          </Button>
-        }
-      >
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-label-md">مرتب‌سازی بر اساس</legend>
-          {sortOptions.map((option) => (
-            <Radio
-              key={option.value}
-              name="discovery-sort"
-              value={option.value}
-              label={option.label}
-              checked={sortOrder === option.value}
-              onChange={() => setSortOrder(option.value)}
-            />
-          ))}
-        </fieldset>
-      </Modal>
+        filters={draftFilters}
+        onChange={setDraftFilters}
+        onApply={showFilteredResults}
+        onClear={() => setDraftFilters(filterDefaults)}
+        categories={filterData?.categories ?? []}
+        allergens={filterData?.allergens ?? []}
+        priceRange={filterData?.price ?? { min: 0, max: 160000 }}
+        timeRange={{
+          min: filterDefaults.startHour,
+          max: filterDefaults.endHour,
+          step: (filterData?.pickup_time.step_minutes ?? 60) / 60,
+        }}
+        pickupDayRange={{
+          min: filterData?.pickup_day_range.min_days_ahead ?? 0,
+          max: filterData?.pickup_day_range.max_days_ahead ?? 2,
+        }}
+        nearbyRadiusKm={filterData?.nearby_radius_km ?? 5}
+        hasLocation={Boolean(catalogueService.getLocation())}
+      />
     </div>
   )
 }
