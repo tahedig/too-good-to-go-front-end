@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input'
 import { PhoneInput } from '@/components/ui/PhoneInput'
 import { ApiError } from '@/lib/api/client'
 import { toEnglishDigits } from '@/lib/digits'
+import { sanitizeReturnTo } from '@/lib/sanitize'
 import { customerOtpApi } from '@/features/auth/api/customerOtpApi'
 import OtpCodeInput from '@/features/auth/components/OtpCodeInput'
 import { profileApi } from '@/features/profile/api/profileApi'
@@ -36,18 +37,19 @@ function destinationForRole(role: AuthRole, returnTo: string | null) {
     admin: '/admin',
   }[role]
 
-  if (!returnTo?.startsWith('/') || returnTo.startsWith('//')) return defaultDestination
+  const safeReturnTo = sanitizeReturnTo(returnTo, '')
+  if (!safeReturnTo) return defaultDestination
   if (role === 'admin')
-    return returnTo === '/admin' || returnTo.startsWith('/admin/')
-      ? returnTo
+    return safeReturnTo === '/admin' || safeReturnTo.startsWith('/admin/')
+      ? safeReturnTo
       : defaultDestination
   if (role === 'vendor')
-    return returnTo === '/vendor' || returnTo.startsWith('/vendor/')
-      ? returnTo
+    return safeReturnTo === '/vendor' || safeReturnTo.startsWith('/vendor/')
+      ? safeReturnTo
       : defaultDestination
-  return returnTo.startsWith('/admin') || returnTo.startsWith('/vendor')
+  return safeReturnTo.startsWith('/admin') || safeReturnTo.startsWith('/vendor')
     ? defaultDestination
-    : returnTo
+    : safeReturnTo
 }
 
 export default function LoginPage() {

@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { catalogueService } from '@/services/catalogueService'
 import { publicStoreService } from '@/services/publicStoreService'
 import type { PublicStore } from '@/types/publicStoreTypes'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 
 function CustomerSidebar() {
   const navItems = [
@@ -280,11 +281,13 @@ export default function PublicStorePage() {
         <div className="min-w-0 flex-1">
           <StoreHeader />
           <main className="px-6 pb-10 pt-5 sm:px-8 lg:px-0 lg:pb-16 lg:pt-5">
-            <img
-              src={store.heroImageSrc}
-              alt={`ویترین ${store.name}`}
-              className="h-40 w-full rounded-lg object-cover sm:h-64 lg:rounded-e-none"
-            />
+            {sanitizeImageUrl(store.heroImageSrc) && (
+              <img
+                src={sanitizeImageUrl(store.heroImageSrc)}
+                alt={`ویترین ${store.name}`}
+                className="h-40 w-full rounded-lg object-cover sm:h-64 lg:rounded-e-none"
+              />
+            )}
 
             <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1fr)] lg:[direction:ltr]">
               <div className="[direction:rtl] lg:col-start-2 lg:row-start-1">

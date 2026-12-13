@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { describeError } from '@/features/vendor-approval/errors'
 import { toPersianDigits } from '@/lib/digits'
+import { sanitizeImageUrl, sanitizeTelHref } from '@/lib/sanitize'
 import { vendorApprovalApi } from '@/features/vendor-approval/api'
 import { adminManagedStoresApi } from '@/features/admin/api/adminManagedStoresApi'
 import { formatPhone, formatVendorDate, reasonLabel } from '@/features/vendor-approval/constants'
@@ -223,9 +224,13 @@ export default function VendorReviewPage({ mode }: { mode: VendorListMode }) {
           <DetailRow label="تاریخ">{formatVendorDate(vendor.submittedAt)}</DetailRow>
           <DetailRow label="آدرس">{vendor.address}</DetailRow>
           <DetailRow label="شماره تماس">
-            <a href={`tel:${vendor.phone}`} dir="ltr" className="hover:underline">
-              {toPersianDigits(formatPhone(vendor.phone))}
-            </a>
+            {sanitizeTelHref(vendor.phone) ? (
+              <a href={sanitizeTelHref(vendor.phone)} dir="ltr" className="hover:underline">
+                {toPersianDigits(formatPhone(vendor.phone))}
+              </a>
+            ) : (
+              <span dir="ltr">{toPersianDigits(formatPhone(vendor.phone))}</span>
+            )}
           </DetailRow>
           {vendor.email && (
             <DetailRow label="ایمیل">
@@ -233,9 +238,9 @@ export default function VendorReviewPage({ mode }: { mode: VendorListMode }) {
             </DetailRow>
           )}
         </dl>
-        {vendor.imageUrl && (
+        {sanitizeImageUrl(vendor.imageUrl) && (
           <img
-            src={vendor.imageUrl}
+            src={sanitizeImageUrl(vendor.imageUrl)}
             alt={`نمای فروشگاه ${vendor.storeName}`}
             className="aspect-[16/9] w-full rounded-lg object-cover lg:aspect-[6/1]"
           />

@@ -10,6 +10,7 @@ import { QuantityStepper } from '@/components/ui/QuantityStepper'
 import { VendorDatePicker, VendorTimePicker } from '@/components/vendor/VendorDateTimePicker'
 import { ApiError } from '@/lib/api/client'
 import { toEnglishDigits, toPersianDigits } from '@/lib/digits'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 import { formatPrice } from '@/lib/format'
 import { DEFAULT_STORE_CATEGORIES } from '@/services/storeService'
 import { vendorProductsService } from '@/services/vendor/productsService'
@@ -648,11 +649,15 @@ export default function ProductEditorPage() {
                       className={`relative min-w-0 rounded-[12px] border bg-background p-2 ${index === 0 ? 'border-primary' : 'border-border-default'}`}
                     >
                       <div className="relative">
-                        <img
-                          src={src}
-                          alt={`تصویر ${toPersianDigits(index + 1)} محصول`}
-                          className="h-[138px] w-full rounded-md object-cover"
-                        />
+                        {sanitizeImageUrl(src, { allowBlob: true }) ? (
+                          <img
+                            src={sanitizeImageUrl(src, { allowBlob: true })}
+                            alt={`تصویر ${toPersianDigits(index + 1)} محصول`}
+                            className="h-[138px] w-full rounded-md object-cover"
+                          />
+                        ) : (
+                          <div className="h-[138px] w-full rounded-md bg-surface-secondary" />
+                        )}
                         <span className="absolute start-1 top-1 rounded-sm bg-surface px-2 text-caption">
                           {toPersianDigits(index + 1)}
                         </span>
@@ -821,8 +826,12 @@ export default function ProductEditorPage() {
         onClose={() => setPreviewModalOpen(false)}
         title="پیش‌نمایش محصول"
       >
-        {values.images[0] && (
-          <img src={values.images[0]} alt="" className="h-40 w-full rounded-md object-cover" />
+        {sanitizeImageUrl(values.images[0], { allowBlob: true }) && (
+          <img
+            src={sanitizeImageUrl(values.images[0], { allowBlob: true })}
+            alt=""
+            className="h-40 w-full rounded-md object-cover"
+          />
         )}
         <h3 className="text-title-md">{values.name || 'نام محصول'}</h3>
         <p className="text-body-md text-text-secondary">

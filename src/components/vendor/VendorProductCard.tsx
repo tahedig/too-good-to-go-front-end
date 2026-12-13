@@ -1,4 +1,5 @@
 import { MapPin } from 'lucide-react'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 import { Button } from '@/components/ui/Button'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { toPersianDigits } from '@/lib/digits'
@@ -53,6 +54,7 @@ export function VendorProductCard({
   const inventory = inventoryText(product)
   const inventoryTone = product.status === 'active' ? 'text-text-primary' : 'text-text-secondary'
   const canPublish = (product.status === 'draft' || product.status === 'inactive') && onPublish
+  const safeImageSrc = sanitizeImageUrl(product.imageSrc)
 
   return (
     <article className="flex min-h-[512px] w-[280px] shrink-0 flex-col overflow-hidden rounded-lg border border-border-default bg-surface lg:min-h-[385px] lg:w-80 lg:shadow-1">
@@ -62,8 +64,8 @@ export function VendorProductCard({
           <StatusBadge status={product.status} />
         </div>
 
-        {product.imageSrc ? (
-          <img src={product.imageSrc} alt="" className="h-40 w-full rounded-lg object-cover" />
+        {safeImageSrc ? (
+          <img src={safeImageSrc} alt="" className="h-40 w-full rounded-lg object-cover" />
         ) : (
           <div className="h-40 w-full rounded-lg bg-surface-secondary" />
         )}
@@ -110,9 +112,9 @@ export function VendorProductCard({
             <h3 className="text-title-md font-bold text-text-primary">{product.name}</h3>
           </div>
 
-          {product.imageSrc ? (
+          {safeImageSrc ? (
             <img
-              src={product.imageSrc}
+              src={safeImageSrc}
               alt=""
               className="size-28 shrink-0 rounded-md object-cover"
             />

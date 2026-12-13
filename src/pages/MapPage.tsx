@@ -10,6 +10,7 @@ import { DiscoveryMapCanvas } from '@/features/discovery/components/DiscoveryMap
 import { catalogueService, type CatalogueFilters } from '@/services/catalogueService'
 import type { DiscoveryLocation, DiscoveryOffer } from '@/types/discoveryTypes'
 import { formatDistanceKm, formatPrice } from '@/lib/format'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 
 const sortOptions = [
   { value: 'distance', label: 'نزدیک‌ترین' },
@@ -114,11 +115,15 @@ function SelectedOffer({ offer }: { offer: DiscoveryOffer }) {
       className="rounded-2xl border border-border-default bg-surface p-4"
     >
       <div className="flex items-center gap-3">
-        <img
-          src={offer.imageSrc}
-          alt=""
-          className="size-20 shrink-0 rounded-lg bg-surface-secondary object-cover"
-        />
+        {sanitizeImageUrl(offer.imageSrc) ? (
+          <img
+            src={sanitizeImageUrl(offer.imageSrc)}
+            alt=""
+            className="size-20 shrink-0 rounded-lg bg-surface-secondary object-cover"
+          />
+        ) : (
+          <div className="size-20 shrink-0 rounded-lg bg-surface-secondary" />
+        )}
         <div className="min-w-0 flex-1 space-y-1">
           <h2 className="truncate text-title-sm text-primary">{offer.merchantName}</h2>
           {offer.category && <p className="text-caption text-text-secondary">{offer.category}</p>}
@@ -396,11 +401,15 @@ export default function MapPage() {
                             : 'border-border-default bg-surface hover:bg-surface-secondary',
                         ].join(' ')}
                       >
-                        <img
-                          src={offer.imageSrc}
-                          alt=""
-                          className="size-14 shrink-0 rounded-md object-cover"
-                        />
+                        {sanitizeImageUrl(offer.imageSrc) ? (
+                          <img
+                            src={sanitizeImageUrl(offer.imageSrc)}
+                            alt=""
+                            className="size-14 shrink-0 rounded-md object-cover"
+                          />
+                        ) : (
+                          <div className="size-14 shrink-0 rounded-md bg-surface-secondary" />
+                        )}
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-label-md text-primary">
                             {offer.merchantName}

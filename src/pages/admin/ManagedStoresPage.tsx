@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { SearchField } from '@/components/ui/SearchField'
 import { StatCard } from '@/components/ui/StatCard'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 import { adminDashboardApi } from '@/features/admin/api/adminDashboardApi'
 import {
   adminManagedStoresApi,
@@ -340,9 +341,9 @@ export default function ManagedStoresPage() {
                 </div>
 
                 <div className="overflow-hidden rounded-lg border border-border-default bg-surface-secondary">
-                  {store.imageUrl ? (
+                  {sanitizeImageUrl(store.imageUrl) ? (
                     <img
-                      src={store.imageUrl}
+                      src={sanitizeImageUrl(store.imageUrl)}
                       alt={`نمای فروشگاه ${store.name}`}
                       className="aspect-[16/9] w-full object-cover lg:aspect-[2/1]"
                     />

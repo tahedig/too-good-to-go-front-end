@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { TextArea } from '@/components/ui/TextArea'
 import { DEFAULT_STORE_CATEGORIES, storeService } from '@/services/storeService'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 import type { StoreCategoryOption } from '@/services/storeService'
 import type {
   OpeningDay,
@@ -346,7 +347,7 @@ export default function StoreProfilePage() {
                     className="group relative h-40 min-w-52 overflow-hidden rounded-[10px]"
                   >
                     <img
-                      src={image.url}
+                      src={sanitizeImageUrl(image.url, { allowBlob: true })}
                       alt={`تصویر ${store.name} ${index + 1}`}
                       className="size-full object-cover"
                     />

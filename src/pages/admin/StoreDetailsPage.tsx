@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { MapPin, Store } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { sanitizeImageUrl, sanitizeTelHref } from '@/lib/sanitize'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Input } from '@/components/ui/Input'
@@ -291,9 +292,9 @@ export default function StoreDetailsPage() {
             <h1 className="text-title-lg text-primary">{store.name}</h1>
 
             <div className="overflow-hidden rounded-lg border border-border-default bg-surface-secondary">
-              {store.imageUrl ? (
+              {sanitizeImageUrl(store.imageUrl) ? (
                 <img
-                  src={store.imageUrl}
+                  src={sanitizeImageUrl(store.imageUrl)}
                   alt={`نمای فروشگاه ${store.name}`}
                   className="aspect-[16/9] w-full object-cover"
                 />
@@ -311,9 +312,13 @@ export default function StoreDetailsPage() {
               <DetailRow label="دسته‌بندی">{store.category}</DetailRow>
               <DetailRow label="نشانی">{store.addressLine}</DetailRow>
               <DetailRow label="تماس">
-                <a href={`tel:${store.phone}`} dir="ltr" className="hover:underline">
-                  {toPersianDigits(formatPhone(store.phone))}
-                </a>
+                {sanitizeTelHref(store.phone) ? (
+                  <a href={sanitizeTelHref(store.phone)} dir="ltr" className="hover:underline">
+                    {toPersianDigits(formatPhone(store.phone))}
+                  </a>
+                ) : (
+                  <span dir="ltr">{toPersianDigits(formatPhone(store.phone))}</span>
+                )}
               </DetailRow>
               <DetailRow label="ثبت فروشگاه">{formatVendorDate(store.createdAt)}</DetailRow>
             </dl>
@@ -392,9 +397,9 @@ export default function StoreDetailsPage() {
                 className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 lg:p-5"
               >
                 <h2 className="text-title-md text-primary">{offer.title}</h2>
-                {offer.imageUrl && (
+                {sanitizeImageUrl(offer.imageUrl) && (
                   <img
-                    src={offer.imageUrl}
+                    src={sanitizeImageUrl(offer.imageUrl)}
                     alt={offer.title}
                     className="aspect-[16/9] w-full rounded-lg object-cover"
                   />

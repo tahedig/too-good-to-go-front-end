@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { env } from '@/config/env'
 import { ApiError } from '@/lib/api/client'
 import { formatDateTime, formatNumber } from '@/lib/format'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 import { storeService } from '@/services/storeService'
 import type { VendorStore } from '@/types/storeTypes'
 
@@ -54,7 +55,7 @@ function ApprovedStore({ store }: { store: VendorStore }) {
         </div>
         <div className="flex flex-col gap-5">
           <img
-            src={store.images[0]?.url ?? '/vendor-bakery.jpg'}
+            src={sanitizeImageUrl(store.images[0]?.url, { fallback: '/vendor-bakery.jpg' })}
             alt={`تصویر ${store.name}`}
             className="h-45 w-full rounded-xl object-cover"
           />

@@ -3,6 +3,7 @@ import { Check, CheckCircle, Clock3, MapPin } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import type { Reservation } from '@/features/reservations/api/reservationApi'
 import { formatDateTime, formatPrice } from '@/lib/format'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 
 function isReservation(value: unknown): value is Reservation {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
@@ -107,9 +108,9 @@ export default function ReservationConfirmationPage() {
             </span>
           </div>
 
-          {reservation.offer.image_url ? (
+          {sanitizeImageUrl(reservation.offer.image_url) ? (
             <img
-              src={reservation.offer.image_url}
+              src={sanitizeImageUrl(reservation.offer.image_url)}
               alt={`${reservation.offer.title} از ${reservation.store.name}`}
               className="mt-4 aspect-[4/3] w-full rounded-lg object-cover"
             />
