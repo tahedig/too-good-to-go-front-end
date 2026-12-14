@@ -84,14 +84,14 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-background: #111814;
-  --color-surface: #18221d;
-  --color-text-primary: #f3efe6;
-  --color-text-secondary: #95a39a;
-  --color-primary: #7ea88f;
-  --color-accent: #7ea88f;
-  --color-border-default: #25332c;
-  --color-error: #e57368;
+  --color-background: #141413;
+  --color-surface: #1E1E1C;
+  --color-text-primary: #EAE5DB;
+  --color-text-secondary: #99958E;
+  --color-primary: #648E75;
+  --color-accent: #648E75;
+  --color-border-default: #2F2E2B;
+  --color-error: #DE6B5B;
 
   --color-surface-secondary: #1b2621;
   --color-surface-sage: #2a3a32;
