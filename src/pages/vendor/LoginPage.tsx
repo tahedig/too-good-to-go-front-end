@@ -8,6 +8,7 @@ import { vendorAuthApi } from '@/features/auth/api/vendorAuthApi'
 import OtpCodeInput from '@/features/auth/components/OtpCodeInput'
 import { ApiError } from '@/lib/api/client'
 import { toEnglishDigits, toPersianDigits } from '@/lib/digits'
+import { sanitizeReturnTo } from '@/lib/sanitize'
 
 type VendorLoginStep = 'phone' | 'otp' | 'denied'
 
@@ -21,10 +22,8 @@ function formatCountdown(totalSeconds: number): string {
 }
 
 function getSafeVendorReturnTo(returnTo: string | null): string {
-  if (returnTo && returnTo.startsWith('/vendor') && !/^\/[\\/]/.test(returnTo)) {
-    return returnTo
-  }
-  return '/vendor'
+  const safe = sanitizeReturnTo(returnTo, '/vendor')
+  return safe === '/vendor' || safe.startsWith('/vendor/') ? safe : '/vendor'
 }
 
 function clearCorruptAuthSession() {

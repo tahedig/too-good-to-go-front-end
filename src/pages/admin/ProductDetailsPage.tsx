@@ -4,6 +4,7 @@ import { ShoppingBag } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InlineAlert } from '@/components/ui/InlineAlert'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 import {
   adminOffersOrdersApi,
   type AdminOfferItem,
@@ -153,9 +154,9 @@ export default function AdminProductDetailsPage() {
         <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 lg:p-5">
           <h1 className="text-title-lg text-primary">{product.title}</h1>
           <div className="overflow-hidden rounded-lg border border-border-default bg-surface-secondary">
-            {product.imageUrl ? (
+            {sanitizeImageUrl(product.imageUrl) ? (
               <img
-                src={product.imageUrl}
+                src={sanitizeImageUrl(product.imageUrl)}
                 alt={product.title}
                 className="aspect-[16/9] w-full object-cover"
               />

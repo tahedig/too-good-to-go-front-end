@@ -7,6 +7,7 @@ import { InlineAlert } from '@/components/ui/InlineAlert'
 import { SearchField } from '@/components/ui/SearchField'
 import { Select } from '@/components/ui/Select'
 import { StatCard } from '@/components/ui/StatCard'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 import {
   adminOffersOrdersApi,
   type AdminOfferItem,
@@ -265,9 +266,9 @@ export default function AdminProductsPage() {
               <h2 className="text-title-md text-primary">{product.title}</h2>
 
               <div className="overflow-hidden rounded-lg border border-border-default bg-surface-secondary">
-                {product.imageUrl ? (
+                {sanitizeImageUrl(product.imageUrl) ? (
                   <img
-                    src={product.imageUrl}
+                    src={sanitizeImageUrl(product.imageUrl)}
                     alt={product.title}
                     className="aspect-[16/9] w-full object-cover lg:aspect-[5/1]"
                   />

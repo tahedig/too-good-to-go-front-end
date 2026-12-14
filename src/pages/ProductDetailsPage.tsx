@@ -8,6 +8,7 @@ import { catalogueService } from '@/services/catalogueService'
 import type { CatalogueOfferDetailDto } from '@/types/catalogueTypes'
 import { ApiError } from '@/lib/api/client'
 import { formatDateTime, formatDistanceKm, formatPrice } from '@/lib/format'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 import { publicStorePath } from '@/lib/publicStorePath'
 
 type ProductDetailsData = {
@@ -150,9 +151,9 @@ function ProductDetailsContent({ product }: { product: ProductDetailsData }) {
       </header>
 
       <main className="mx-auto max-w-[720px] pb-10">
-        {product.imageSrc ? (
+        {sanitizeImageUrl(product.imageSrc) ? (
           <img
-            src={product.imageSrc}
+            src={sanitizeImageUrl(product.imageSrc)}
             alt={`پیشنهاد ${product.name} از ${product.storeName}`}
             className="h-[292px] w-full object-cover sm:rounded-lg"
           />

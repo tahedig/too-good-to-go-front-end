@@ -10,6 +10,7 @@ import { reservationApi } from '@/features/reservations/api/reservationApi'
 import { ApiError } from '@/lib/api/client'
 import { formatDateTime, formatPrice } from '@/lib/format'
 import { toEnglishDigits } from '@/lib/digits'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 
 type CheckoutOffer = {
   id: string
@@ -236,9 +237,9 @@ export default function CheckoutPage() {
 
           <section aria-label="محصول انتخاب‌شده" className="rounded-2xl bg-surface p-5">
             <div className="flex items-start gap-3">
-              {offer.imageSrc ? (
+              {sanitizeImageUrl(offer.imageSrc) ? (
                 <img
-                  src={offer.imageSrc}
+                  src={sanitizeImageUrl(offer.imageSrc)}
                   alt=""
                   className="size-20 shrink-0 rounded-lg object-cover"
                 />

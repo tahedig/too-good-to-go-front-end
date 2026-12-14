@@ -5,6 +5,7 @@ import { Clock, Heart, WifiOff } from 'lucide-react'
 import { StatusBadge } from './StatusBadge'
 import type { ListingStatus } from './StatusBadge'
 import { formatDistanceKm, formatPrice } from '../../lib/format'
+import { sanitizeHref, sanitizeImageUrl } from '../../lib/sanitize'
 
 const DEFAULT_DISCLAIMER = 'عکس دسته‌بندی · محتویات تضمین‌شده نیست'
 
@@ -112,17 +113,19 @@ function ReadyCard({
   const [failedImageSrc, setFailedImageSrc] = useState<string | undefined>()
   const imageFailed = Boolean(imageSrc && failedImageSrc === imageSrc)
 
+  const safeHref = sanitizeHref(href)
+  const safeImageSrc = sanitizeImageUrl(imageSrc)
   const Heading = `h${headingLevel}` as 'h2' | 'h3' | 'h4'
-  const interactive = Boolean(href || renderLink)
+  const interactive = Boolean(safeHref || renderLink)
   // لینک کش‌آمده روی کل کارت (::after) تا کل کارت کلیک‌پذیر باشد، بدون تو در تو شدن دکمه داخل لینک
   const linkClass = 'outline-none after:absolute after:inset-0'
 
   let title: ReactNode = merchantName
   if (renderLink) {
     title = renderLink({ className: linkClass, children: merchantName, 'data-card-link': true })
-  } else if (href) {
+  } else if (safeHref) {
     title = (
-      <a href={href} data-card-link className={linkClass}>
+      <a href={safeHref} data-card-link className={linkClass}>
         {merchantName}
       </a>
     )
@@ -143,13 +146,13 @@ function ReadyCard({
       )}
     >
       <div className="relative aspect-[4/3] bg-surface-secondary">
-        {imageSrc && !imageFailed ? (
+        {safeImageSrc && !imageFailed ? (
           <img
-            src={imageSrc}
+            src={safeImageSrc}
             alt={imageAlt}
             loading="lazy"
             decoding="async"
-            onError={() => setFailedImageSrc(imageSrc)}
+            onError={() => setFailedImageSrc(safeImageSrc)}
             className="absolute inset-0 size-full object-cover"
           />
         ) : (

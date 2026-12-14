@@ -8,6 +8,7 @@ import { adminAuthApi } from '@/features/auth/api/adminAuthApi'
 import OtpCodeInput from '@/features/auth/components/OtpCodeInput'
 import { ApiError } from '@/lib/api/client'
 import { toEnglishDigits, toPersianDigits } from '@/lib/digits'
+import { sanitizeReturnTo } from '@/lib/sanitize'
 
 type AdminLoginStep = 'phone' | 'otp' | 'denied'
 
@@ -22,10 +23,8 @@ function formatCountdown(totalSeconds: number): string {
 }
 
 function getSafeAdminReturnTo(returnTo: string | null): string {
-  if (returnTo && returnTo.startsWith('/admin') && !returnTo.startsWith('//')) {
-    return returnTo
-  }
-  return '/admin'
+  const safe = sanitizeReturnTo(returnTo, '/admin')
+  return safe === '/admin' || safe.startsWith('/admin/') ? safe : '/admin'
 }
 
 function clearCorruptAuthSession() {

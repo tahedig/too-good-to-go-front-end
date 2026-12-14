@@ -2,6 +2,7 @@ import React from 'react'
 import type { VendorOrder } from '../types'
 import { toPersianDigits } from '@/lib/digits'
 import { formatNumber } from '@/lib/format'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 import { formatJalaliDate, formatTimeSlot } from '../utils/dateUtils'
 import { Check } from 'lucide-react'
 
@@ -67,7 +68,7 @@ export const VendorOrderCard: React.FC<VendorOrderCardProps> = ({ order, onVerif
 
         <div className="relative mt-3 h-36 w-full overflow-hidden rounded-lg bg-surface-secondary">
           <img
-            src={packageImage}
+            src={sanitizeImageUrl(packageImage, { fallback: FALLBACK_PACKAGE_IMAGE })}
             alt={packageTitle}
             onError={(e) => {
               if (e.currentTarget.src.endsWith(FALLBACK_PACKAGE_IMAGE)) return
@@ -126,7 +127,7 @@ export const VendorOrderCard: React.FC<VendorOrderCardProps> = ({ order, onVerif
       <div className="hidden items-center justify-between gap-6 md:flex">
         <div className="h-24 w-32 shrink-0 overflow-hidden rounded-lg bg-surface-secondary">
           <img
-            src={packageImage}
+            src={sanitizeImageUrl(packageImage, { fallback: FALLBACK_PACKAGE_IMAGE })}
             alt={packageTitle}
             onError={(e) => {
               if (e.currentTarget.src.endsWith(FALLBACK_PACKAGE_IMAGE)) return

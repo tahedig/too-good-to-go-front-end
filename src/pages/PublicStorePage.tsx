@@ -10,6 +10,7 @@ import { publicStorePath, publicStoreSlug } from '@/lib/publicStorePath'
 import { catalogueService } from '@/services/catalogueService'
 import { publicStoreService } from '@/services/publicStoreService'
 import type { PublicStore } from '@/types/publicStoreTypes'
+import { sanitizeImageUrl } from '@/lib/sanitize'
 
 function StoreSummary({ store }: { store: PublicStore }) {
   const isClosed = store.availability === 'closed'
@@ -274,9 +275,9 @@ export default function PublicStorePage() {
           </h1>
         </div>
 
-        {store.heroImageSrc ? (
+        {sanitizeImageUrl(store.heroImageSrc) ? (
           <img
-            src={store.heroImageSrc}
+            src={sanitizeImageUrl(store.heroImageSrc)}
             alt={`ویترین ${store.name}`}
             className="h-44 w-full rounded-xl bg-surface-secondary object-cover sm:h-64 lg:h-80"
           />
