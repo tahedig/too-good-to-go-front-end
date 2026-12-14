@@ -108,7 +108,7 @@ function DualRange({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between text-caption text-text-secondary sm:text-body-md sm:text-primary">
+      <div className="flex items-center justify-between text-caption text-text-secondary sm:text-body-md sm:text-text-primary">
         <span>{minLabel}</span>
         <span>{maxLabel}</span>
       </div>

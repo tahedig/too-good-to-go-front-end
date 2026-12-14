@@ -8,6 +8,7 @@ import { formatNumber } from '@/lib/format'
 import { profileApi } from '@/features/profile/api/profileApi'
 import { CustomerProfileShell } from '@/features/profile/components/CustomerProfileShell'
 import { ProfileLoading } from '@/features/profile/components/ProfileLoading'
+import { setTheme, useTheme } from '@/features/theme/theme'
 import { logoutService } from '@/services/authService'
 import { catalogueService } from '@/services/catalogueService'
 import { orderService } from '@/services/orderService'
@@ -41,23 +42,49 @@ function SettingRow({ to, label, detail }: { to?: string; label: string; detail?
   )
 }
 
-function Toggle({ label, defaultChecked = false }: { label: string; defaultChecked?: boolean }) {
-  const [checked, setChecked] = useState(defaultChecked)
+function Toggle({
+  label,
+  defaultChecked = false,
+  checked,
+  onChange,
+  id,
+}: {
+  label: string
+  defaultChecked?: boolean
+  checked?: boolean
+  onChange?: (checked: boolean) => void
+  id?: string
+}) {
+  const [internalChecked, setInternalChecked] = useState(defaultChecked)
+  const isChecked = checked ?? internalChecked
+
   return (
     <label className="flex min-h-12 cursor-pointer items-center justify-between gap-4">
       <span className="text-body-md text-primary">{label}</span>
       <input
+        id={id}
         type="checkbox"
-        checked={checked}
-        onChange={(event) => setChecked(event.target.checked)}
+        role="switch"
+        aria-label={label}
+        aria-checked={isChecked}
+        checked={isChecked}
+        onChange={(event) => {
+          const next = event.target.checked
+          if (checked === undefined) setInternalChecked(next)
+          onChange?.(next)
+        }}
         className="peer sr-only"
       />
-      <span className="relative h-7 w-12 rounded-full border border-border-input bg-surface-secondary transition-colors peer-checked:bg-primary after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-primary after:transition-transform peer-checked:after:translate-x-5 peer-checked:after:bg-surface" />
+      <span
+        aria-hidden="true"
+        className="relative h-7 w-12 shrink-0 rounded-full border border-border-input bg-surface-secondary transition-colors after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-primary after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-5 peer-checked:after:bg-surface peer-focus-visible:outline-3 peer-focus-visible:outline-focus peer-focus-visible:outline-offset-2 motion-reduce:transition-none motion-reduce:after:transition-none"
+      />
     </label>
   )
 }
 
 export default function ProfilePage() {
+  const theme = useTheme()
   const [profile, setProfile] = useState<CustomerProfile | null>(null)
   const [completedPackages, setCompletedPackages] = useState<number | null>(null)
   const [completedSpend, setCompletedSpend] = useState<number | null>(null)
@@ -99,10 +126,7 @@ export default function ProfilePage() {
 
               if (order.status !== 'completed') continue
 
-              packages += order.items.reduce(
-                (sum, item) => sum + item.quantity,
-                0,
-              )
+              packages += order.items.reduce((sum, item) => sum + item.quantity, 0)
 
               totalAmount += order.total_amount
             }
@@ -142,9 +166,8 @@ export default function ProfilePage() {
   return (
     <CustomerProfileShell>
       <main className="mx-auto w-full max-w-[1180px] px-4 pb-8 pt-0 sm:px-6 sm:pb-12 sm:pt-4 lg:px-20 lg:pt-12">
-        {!profile && !error ? (
-          <ProfileLoading />
-        ) : error ? (
+        {!profile && !error ? <ProfileLoading /> : null}
+        {error ? (
           <div className="mx-auto max-w-xl space-y-4 pt-8">
             <InlineAlert tone="error">{error}</InlineAlert>
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -163,10 +186,21 @@ export default function ProfilePage() {
               </Button>
             </div>
           </div>
-        ) : profile ? (
-          <>
-            <h1 className="mb-6 text-title-lg text-primary sm:text-title-xl">پروفایل</h1>
-            <div className="grid gap-4 lg:grid-cols-[minmax(300px,0.75fr)_minmax(0,1.25fr)] lg:gap-x-6">
+        ) : null}
+
+        {profile ? (
+          <h1 className="mb-6 text-title-lg text-primary sm:text-title-xl">پروفایل</h1>
+        ) : null}
+
+        <div
+          className={
+            profile
+              ? 'grid gap-4 lg:grid-cols-[minmax(300px,0.75fr)_minmax(0,1.25fr)] lg:gap-x-6'
+              : 'mx-auto mt-4 max-w-xl'
+          }
+        >
+          {profile ? (
+            <>
               <section
                 className="rounded-lg bg-primary-subtle p-5 lg:col-start-1 lg:row-start-1"
                 aria-label="خوشامدگویی"
@@ -205,43 +239,62 @@ export default function ProfilePage() {
                 />
                 <SettingRow to="/profile/support" label="راهنمایی و پشتیبانی" />
               </section>
+            </>
+          ) : null}
 
-              <section
-                className="rounded-lg bg-surface p-5 lg:col-start-1 lg:row-start-3"
-                aria-labelledby="notifications-title"
-              >
-                <h2 id="notifications-title" className="mb-3 text-title-md text-primary">
-                  اعلان‌ها
-                </h2>
+          <section
+            className={`rounded-lg bg-surface p-5 ${profile ? 'lg:col-start-1 lg:row-start-3' : ''}`}
+            aria-labelledby={profile ? 'notifications-title' : 'appearance-title'}
+          >
+            <h2
+              id={profile ? 'notifications-title' : 'appearance-title'}
+              className="mb-3 text-title-md text-primary"
+            >
+              {profile ? 'اعلان‌ها' : 'ظاهر'}
+            </h2>
+            {profile ? (
+              <>
                 <Toggle label="یادآوری تحویل" defaultChecked />
                 <Toggle label="اعلان موجودی" />
-              </section>
-
-              <Button
-                variant="destructive"
-                fullWidth
-                icon={<LogOut strokeWidth={1.75} />}
-                className="lg:col-start-1 lg:row-start-4"
-                onClick={() => {
-                  logoutService()
-                  window.location.assign('/')
-                }}
-              >
-                خروج از حساب
-              </Button>
+              </>
+            ) : null}
+            <div className={profile ? 'mt-2 border-t border-border-default pt-2' : undefined}>
+              <Toggle
+                id="dark-mode-toggle"
+                label="حالت تاریک"
+                checked={theme === 'dark'}
+                onChange={(enabled) => setTheme(enabled ? 'dark' : 'light')}
+              />
             </div>
+          </section>
 
-            <footer className="mt-12 hidden items-center justify-between border-t border-border-default pt-5 text-caption text-text-secondary sm:flex">
-              <span>ته‌دیگ</span>
-              <Link
-                to="/profile/support"
-                className="inline-flex items-center gap-2 hover:text-primary"
-              >
-                <HelpCircle className="size-5" />
-                راهنمایی و پشتیبانی
-              </Link>
-            </footer>
-          </>
+          {profile ? (
+            <Button
+              variant="destructive"
+              fullWidth
+              icon={<LogOut strokeWidth={1.75} />}
+              className="lg:col-start-1 lg:row-start-4"
+              onClick={() => {
+                logoutService()
+                window.location.assign('/')
+              }}
+            >
+              خروج از حساب
+            </Button>
+          ) : null}
+        </div>
+
+        {profile ? (
+          <footer className="mt-12 hidden items-center justify-between border-t border-border-default pt-5 text-caption text-text-secondary sm:flex">
+            <span>ته‌دیگ</span>
+            <Link
+              to="/profile/support"
+              className="inline-flex items-center gap-2 hover:text-primary"
+            >
+              <HelpCircle className="size-5" />
+              راهنمایی و پشتیبانی
+            </Link>
+          </footer>
         ) : null}
       </main>
     </CustomerProfileShell>

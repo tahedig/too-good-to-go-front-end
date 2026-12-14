@@ -36,11 +36,11 @@ function lockBodyScroll() {
 }
 
 const surfaceStyles =
-  'border-0 bg-surface p-0 text-text-primary shadow-[0_16px_48px_rgb(38_61_50/0.24)] overscroll-contain ' +
+  'border-0 bg-surface p-0 text-text-primary shadow-modal overscroll-contain ' +
   'open:flex open:flex-col ' +
   'opacity-0 open:opacity-100 starting:open:opacity-0 ' +
   'transition-[opacity,translate,display,overlay] transition-discrete duration-200 ease-out motion-reduce:transition-none ' +
-  'backdrop:bg-primary/40 backdrop:backdrop-blur-[2px] backdrop:opacity-0 open:backdrop:opacity-100 ' +
+  'backdrop:bg-overlay/40 backdrop:backdrop-blur-[2px] backdrop:opacity-0 open:backdrop:opacity-100 ' +
   'starting:open:backdrop:opacity-0 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete ' +
   'backdrop:duration-200 motion-reduce:backdrop:transition-none';
 
