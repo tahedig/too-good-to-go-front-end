@@ -355,7 +355,7 @@ export default function StoreDetailsPage() {
           <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface-sage/45 p-4 lg:p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-title-md text-primary">اشتراک فروشنده</h2>
-              <span className="rounded-sm bg-accent-subtle px-2.5 py-1 text-caption text-warning">
+              <span className="rounded-sm bg-warning-subtle px-2.5 py-1 text-caption text-warning">
                 {subscription?.status === 'pending' ? 'در انتظار بررسی' : 'فعال'}
               </span>
             </div>

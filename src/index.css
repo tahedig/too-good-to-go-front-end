@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 @theme {
   /* ---------- Font ---------- */
   --font-sans: 'Vazirmatn Variable', system-ui, sans-serif;
@@ -23,6 +25,7 @@
   --color-primary-pressed: #15231b;
   --color-primary-subtle: #e3e9da;
   --color-on-primary: #ffffff;
+  --color-interactive: #263d32;
 
   /* ---------- Colors: accent ---------- */
   --color-accent: #e8b477;
@@ -31,6 +34,7 @@
   /* ---------- Colors: borders & focus ---------- */
   --color-border-default: #e1dbd0;
   --color-border-input: #657166;
+  --color-border-muted: #d1d6cc;
   --color-focus: #527fca;
 
   /* ---------- Colors: status ---------- */
@@ -44,6 +48,14 @@
   --color-error-hover: #8a3228;
   --color-error-pressed: #6e281f;
   --color-error-subtle: #fbeae6;
+
+  /* ---------- Colors: maps & overlays ---------- */
+  --color-map-picker: #e3e9da;
+  --color-map-profile: #e6e9dd;
+  --color-map-road: #ffffff;
+  --color-map-park: #dce6d6;
+  --color-map-picker-park: #d2ddc9;
+  --color-overlay: #263d32;
 
   /* ---------- Spacing (4px grid) ---------- */
   --spacing: 4px; /* space-1 = 4px, space-4 = 16px, space-16 = 64px */
@@ -60,6 +72,7 @@
   --shadow-1: 0 1px 2px rgb(38 61 50 / 0.06);
   --shadow-2: 0 4px 12px rgb(38 61 50 / 0.08);
   --shadow-3: 0 16px 40px rgb(38 61 50 / 0.14);
+  --shadow-modal: 0 16px 48px rgb(38 61 50 / 0.24);
 
   /* ---------- Breakpoints ---------- */
   --breakpoint-sm: 48rem; /* 768px — tablet */
@@ -67,14 +80,63 @@
   --breakpoint-xl: 90rem; /* 1440px — wide desktop */
 }
 
-[data-theme='dark'] {
-  --color-background: #17231d;
-  --color-surface: #202e26;
-  --color-text-primary: #f4f0e7;
-  --color-text-secondary: #b6c1b7;
-  --color-primary: #b8d1b1;
-  --color-border-default: #3b4a40;
-  --color-error: #f0a397;
+/* Dark mode palette (Figma). Change these values here to update every page. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-background: #111814;
+  --color-surface: #18221d;
+  --color-text-primary: #f3efe6;
+  --color-text-secondary: #95a39a;
+  --color-primary: #7ea88f;
+  --color-accent: #7ea88f;
+  --color-border-default: #25332c;
+  --color-error: #e57368;
+
+  --color-surface-secondary: #1b2621;
+  --color-surface-sage: #2a3a32;
+  --color-text-disabled: #636e67;
+  --color-text-inverse: var(--color-background);
+  --color-text-on-accent: var(--color-text-primary);
+  --color-primary-hover: #90b39c;
+  --color-primary-pressed: #668874;
+  --color-primary-subtle: #28372f;
+  --color-on-primary: var(--color-background);
+  --color-interactive: var(--color-primary);
+  --color-accent-subtle: var(--color-primary-subtle);
+  --color-border-input: var(--color-border-default);
+  --color-border-muted: var(--color-border-default);
+  --color-focus: var(--color-primary);
+
+  --color-info: #8fb5f0;
+  --color-info-subtle: #2a383d;
+  --color-success: #8cc49b;
+  --color-success-subtle: #2b3c31;
+  --color-warning: #e8b477;
+  --color-warning-subtle: #39392b;
+  --color-error-hover: #e7867b;
+  --color-error-pressed: #b65f56;
+  --color-error-subtle: #392f29;
+
+  --color-map-picker: var(--color-surface-secondary);
+  --color-map-profile: var(--color-surface-secondary);
+  --color-map-road: var(--color-border-default);
+  --color-map-park: var(--color-surface-sage);
+  --color-map-picker-park: var(--color-surface-sage);
+  --color-overlay: #000000;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.28);
+  --shadow-2: 0 4px 12px rgb(0 0 0 / 0.32);
+  --shadow-3: 0 16px 40px rgb(0 0 0 / 0.42);
+  --shadow-modal: 0 16px 48px rgb(0 0 0 / 0.52);
+}
+
+/* Existing pages use text-primary for headings and body copy. Keep it tied to
+   primary text; use text-interactive for brand-colored text and bg-primary for buttons. */
+@layer utilities {
+  html .text-primary {
+    color: var(--color-text-primary);
+  }
 }
 
 /* ============================================
@@ -83,6 +145,7 @@
 @layer base {
   html {
     font-family: var(--font-sans);
+    color-scheme: light;
     background-color: var(--color-background);
     color: var(--color-text-primary);
     -webkit-font-smoothing: antialiased;
@@ -117,6 +180,62 @@
   :focus-visible {
     outline: 3px solid var(--color-focus);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .map-preview-pattern {
+    background-image:
+      linear-gradient(
+        0deg,
+        transparent 46%,
+        var(--color-map-road) 46%,
+        var(--color-map-road) 51%,
+        transparent 51%
+      ),
+      linear-gradient(
+        90deg,
+        transparent 46%,
+        var(--color-map-road) 46%,
+        var(--color-map-road) 51%,
+        transparent 51%
+      ),
+      linear-gradient(
+        30deg,
+        transparent 47%,
+        var(--color-map-park) 47%,
+        var(--color-map-park) 51%,
+        transparent 51%
+      );
+    background-size:
+      100% 34%,
+      26% 100%,
+      100% 100%;
+  }
+
+  .map-picker-pattern {
+    background-image:
+      linear-gradient(
+        28deg,
+        transparent 46%,
+        var(--color-map-road) 47%,
+        var(--color-map-road) 50%,
+        transparent 51%
+      ),
+      linear-gradient(
+        112deg,
+        transparent 38%,
+        var(--color-map-road) 39%,
+        var(--color-map-road) 42%,
+        transparent 43%
+      ),
+      linear-gradient(
+        165deg,
+        transparent 65%,
+        var(--color-map-picker-park) 66%,
+        var(--color-map-picker-park) 74%,
+        transparent 75%
+      );
   }
 }
 

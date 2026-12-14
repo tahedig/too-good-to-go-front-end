@@ -76,17 +76,13 @@ function MapPreview({
               (MAP_BOUNDS.maxLongitude - MAP_BOUNDS.minLongitude),
         })
       }}
-      className={`relative h-52 w-full overflow-hidden rounded-md border border-border-default bg-[#e6e9dd] text-start ${
+      className={`map-picker-pattern relative h-52 w-full overflow-hidden rounded-md border border-border-default bg-map-profile text-start ${
         selecting ? 'cursor-crosshair' : 'cursor-default'
       }`}
-      style={{
-        backgroundImage:
-          'linear-gradient(28deg, transparent 46%, #fff 47%, #fff 50%, transparent 51%), linear-gradient(112deg, transparent 38%, #fff 39%, #fff 42%, transparent 43%), linear-gradient(165deg, transparent 65%, #d2ddc9 66%, #d2ddc9 74%, transparent 75%)',
-      }}
     >
-      <span className="absolute start-[12%] top-[18%] h-1 w-[45%] rotate-[18deg] rounded-full bg-white/90" />
-      <span className="absolute end-[10%] top-[62%] h-1 w-[42%] -rotate-[22deg] rounded-full bg-white/90" />
-      <span className="absolute bottom-[18%] start-[24%] h-1 w-[58%] -rotate-[10deg] rounded-full bg-white/90" />
+      <span className="absolute start-[12%] top-[18%] h-1 w-[45%] rotate-[18deg] rounded-full bg-map-road/90" />
+      <span className="absolute end-[10%] top-[62%] h-1 w-[42%] -rotate-[22deg] rounded-full bg-map-road/90" />
+      <span className="absolute bottom-[18%] start-[24%] h-1 w-[58%] -rotate-[10deg] rounded-full bg-map-road/90" />
       <span
         className="absolute z-10 -translate-x-1/2 -translate-y-full text-error"
         style={{ left: `${marker.x}%`, top: `${marker.y}%` }}

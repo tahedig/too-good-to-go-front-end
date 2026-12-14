@@ -31,7 +31,7 @@ export const VendorOrderCard: React.FC<VendorOrderCardProps> = ({ order, onVerif
         )
       case 'ready_for_pickup':
         return (
-          <span className="inline-flex items-center rounded-lg bg-accent-subtle px-2.5 py-1 text-xs font-semibold text-warning">
+          <span className="inline-flex items-center rounded-lg bg-warning-subtle px-2.5 py-1 text-xs font-semibold text-warning">
             در انتظار تحویل
           </span>
         )

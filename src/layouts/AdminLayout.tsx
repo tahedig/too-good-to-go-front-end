@@ -387,7 +387,7 @@ export default function AdminLayout() {
         aria-hidden={!menuOpen}
       >
         <div
-          className={`absolute inset-0 bg-primary/40 transition-opacity ${menuOpen ? 'opacity-100' : 'opacity-0'}`}
+          className={`absolute inset-0 bg-overlay/40 transition-opacity ${menuOpen ? 'opacity-100' : 'opacity-0'}`}
           onClick={() => setMenuOpen(false)}
         />
         <aside

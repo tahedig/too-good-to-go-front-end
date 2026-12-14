@@ -470,7 +470,7 @@ export default function AdminFinancePage({ section }: { section: AdminFinanceSec
                         <span
                           className={`rounded-sm px-2.5 py-1 text-caption ${
                             sub.status === 'pending_upgrade' || sub.status === 'pending'
-                              ? 'bg-accent-subtle text-warning'
+                              ? 'bg-warning-subtle text-warning'
                               : 'bg-surface-sage text-success'
                           }`}
                         >
