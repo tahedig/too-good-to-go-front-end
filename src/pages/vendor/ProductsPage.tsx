@@ -47,7 +47,7 @@ function StoreContextStrip({
       {pendingRequests.map((request) => (
         <span
           key={request.id}
-          className="flex h-10 items-center rounded-md border border-border-default bg-accent-subtle px-4 text-label-md text-warning"
+          className="flex h-10 items-center rounded-md border border-border-default bg-warning-subtle px-4 text-label-md text-warning"
         >
           {request.name} · {request.statusLabel}
         </span>

@@ -26,15 +26,7 @@ export function DiscoveryMapPreview() {
           aria-label="نمای شماتیک نقشه"
           className="relative h-[220px] overflow-hidden rounded-xl bg-surface-secondary sm:rounded-2xl lg:h-[430px]"
         >
-          <div
-            aria-hidden="true"
-            className="absolute inset-0"
-            style={{
-              backgroundImage:
-                'linear-gradient(0deg, transparent 46%, #fff 46%, #fff 51%, transparent 51%), linear-gradient(90deg, transparent 46%, #fff 46%, #fff 51%, transparent 51%), linear-gradient(30deg, transparent 47%, #dce6d6 47%, #dce6d6 51%, transparent 51%)',
-              backgroundSize: '100% 34%, 26% 100%, 100% 100%',
-            }}
-          />
+          <div aria-hidden="true" className="map-preview-pattern absolute inset-0" />
           <div
             aria-hidden="true"
             className="absolute right-[8%] top-[12%] h-[28%] w-[17%] rounded-2xl bg-surface-sage/80"
