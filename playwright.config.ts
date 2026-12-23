@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 const baseURL = process.env.E2E_BASE_URL ?? 'http://tahedig.top'
+const chromiumExecutablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 
 export default defineConfig({
   testDir: './tests',
@@ -13,6 +14,7 @@ export default defineConfig({
     baseURL,
     locale: 'fa-IR',
     timezoneId: 'Asia/Tehran',
+    launchOptions: chromiumExecutablePath ? { executablePath: chromiumExecutablePath } : undefined,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
