@@ -180,6 +180,17 @@ test('customer logs in, reserves an offer, sees it in own history, and cannot ac
   expect(reservation.pickup_end).toBe(offer.pickup_end)
   expect(reservation.pickup_window).toBe(offer.pickup_window)
 
+  const ownerReservationResponse = await request.get(
+    `/api/reservations/${encodeURIComponent(reservation.id)}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  )
+  expect(ownerReservationResponse.status()).toBe(200)
+  const ownerReservation = (await ownerReservationResponse.json()) as Reservation
+  expect(ownerReservation.id).toBe(reservation.id)
+  expect(ownerReservation.offer.id).toBe(offer.id)
+  expect(ownerReservation.offer.quantity).toBe(reservedQuantity)
+  expect(ownerReservation.total_amount).toBe(reservation.total_amount)
+
   const independentlyCalculatedItemsTotal = offer.price * reservedQuantity
   expect(reservation.items_total).toBe(independentlyCalculatedItemsTotal)
   expect(reservation.service_fee).toBeGreaterThanOrEqual(0)
@@ -219,12 +230,23 @@ test('customer logs in, reserves an offer, sees it in own history, and cannot ac
   try {
     const secondPage = await secondContext.newPage()
     await signInAsCustomer(secondPage, secondCustomerPhone)
+    const secondCustomerToken = await secondPage.evaluate(() =>
+      localStorage.getItem('access_token'),
+    )
+    expect(secondCustomerToken, 'second customer login should store an access token').toBeTruthy()
+
+    const otherCustomerReservationResponse = await request.get(
+      `/api/reservations/${encodeURIComponent(reservation.id)}`,
+      { headers: { Authorization: `Bearer ${secondCustomerToken}` } },
+    )
+    expect(otherCustomerReservationResponse.status()).toBe(404)
+
     await secondPage.goto('/orders')
     await expect(secondPage.getByRole('heading', { name: 'سفارشات' })).toBeVisible()
     await expect(secondPage.getByText(reservation.id, { exact: false })).toHaveCount(0)
 
     // The confirmation route currently only renders data passed in router state;
-    // the backend has no customer GET-by-ID endpoint to fetch a reservation here.
+    // without that state, it must not expose the reservation details.
     await secondPage.goto(`/reservations/${encodeURIComponent(reservation.id)}/confirmation`)
     await expect(
       secondPage.getByRole('heading', { name: 'اطلاعات رزرو در دسترس نیست' }),
