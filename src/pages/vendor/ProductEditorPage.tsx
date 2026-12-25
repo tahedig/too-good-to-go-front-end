@@ -462,26 +462,13 @@ export default function ProductEditorPage() {
           {id ? 'ویرایش محصول' : Object.keys(errors).length ? 'اصلاح اطلاعات محصول' : 'ساخت محصول'}
         </h1>
       </div>
-      {isPreviewMode ? (
+      {isPreviewMode && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-primary-subtle px-4 py-3 text-body-md text-text-primary">
           <span>حالت پیش‌نمایش آزمایشی · تغییرات فقط در مرورگر ذخیره می‌شوند.</span>
           <ButtonLink to="/vendor/products" variant="secondary" size="sm">
             بازگشت به حالت سرور
           </ButtonLink>
         </div>
-      ) : (
-        <InlineAlert tone="info">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>
-              API ثبت، ویرایش، حذف و تغییر وضعیت انتشار محصول هنوز در بک‌اند پیاده‌سازی نشده است.
-            </span>
-            {import.meta.env.DEV && (
-              <ButtonLink to="/vendor/products?preview=1" variant="secondary" size="sm">
-                پیش‌نمایش مدیریت محصولات
-              </ButtonLink>
-            )}
-          </div>
-        </InlineAlert>
       )}
       {alert && (
         <div className="flex items-center gap-2 rounded-md border border-error bg-surface shadow-2">

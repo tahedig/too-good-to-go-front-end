@@ -59,9 +59,11 @@ function StoreContextStrip({
 function ProductsApiNotice({
   preview,
   catalogueSupported,
+  canManageProducts,
 }: {
   preview: boolean
   catalogueSupported: boolean
+  canManageProducts: boolean
 }) {
   if (preview) {
     return (
@@ -73,6 +75,8 @@ function ProductsApiNotice({
       </div>
     )
   }
+
+  if (canManageProducts && catalogueSupported) return null
 
   return (
     <InlineAlert tone="info">
@@ -99,6 +103,7 @@ function EmptyState({
   storeSubtitle,
   preview,
   catalogueSupported,
+  canManageProducts,
   stores,
   pendingRequests,
 }: {
@@ -108,6 +113,7 @@ function EmptyState({
   storeSubtitle: string
   preview: boolean
   catalogueSupported: boolean
+  canManageProducts: boolean
   stores: VendorProductStoreSummary[]
   pendingRequests: VendorProductStoreSummary[]
 }) {
@@ -117,7 +123,11 @@ function EmptyState({
       <div className="flex flex-col gap-4 p-4 lg:px-20 lg:py-6">
         {message && <InlineAlert tone="success">{message}</InlineAlert>}
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
-        <ProductsApiNotice preview={preview} catalogueSupported={catalogueSupported} />
+        <ProductsApiNotice
+          preview={preview}
+          catalogueSupported={catalogueSupported}
+          canManageProducts={canManageProducts}
+        />
         <h1 className="text-title-lg text-text-primary lg:text-title-xl">محصولات</h1>
         <p className="text-body-lg text-text-secondary">{storeSubtitle}</p>
 
@@ -288,6 +298,7 @@ function ProductsContent({ preview }: { preview: boolean }) {
         storeSubtitle={storeSubtitle}
         preview={preview}
         catalogueSupported={result.catalogueSupported}
+        canManageProducts={result.canManageProducts}
         stores={stores}
         pendingRequests={pendingRequests}
       />
@@ -386,7 +397,11 @@ function ProductsContent({ preview }: { preview: boolean }) {
             </Button>
           </div>
         )}
-        <ProductsApiNotice preview={preview} catalogueSupported={result.catalogueSupported} />
+        <ProductsApiNotice
+          preview={preview}
+          catalogueSupported={result.catalogueSupported}
+          canManageProducts={result.canManageProducts}
+        />
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
         <h1 className="text-title-xl text-text-primary lg:text-display-xl">محصولات</h1>
 
