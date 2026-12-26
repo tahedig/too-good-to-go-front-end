@@ -51,9 +51,16 @@ export function useStoreComments(storeId: string) {
     if (hasMore || failedPage === 1) requestPage(1)
   }
 
+  function updateComment(id: string, patch: Partial<StoreComment>) {
+    setComments((current) =>
+      current.map((comment) => (comment.id === id ? { ...comment, ...patch } : comment)),
+    )
+  }
+
   return {
     comments,
     setComments,
+    updateComment,
     page,
     hasMore,
     totalCount,

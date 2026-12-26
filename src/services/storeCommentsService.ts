@@ -1,22 +1,36 @@
 import { apiRequest } from '@/lib/api/client'
 
-export type StoreComment = {
+export type StoreCommentLike = {
+  like_count: number
+  liked_by_viewer: boolean
+}
+
+export type StoreCommentReply = {
+  body: string
+  created_at: string
+  updated_at: string
+}
+
+type StoreCommentReport = {
+  id: string
+  created_at: string
+}
+
+export type StoreComment = StoreCommentLike & {
   id: string
   author_id: string
   body: string
   created_at: string
   updated_at: string
-  author_display_name?: string | null
-  like_count?: number
-  liked_by_viewer?: boolean
-  reply?: { body: string; created_at: string; updated_at: string } | null
+  author_display_name: string | null
+  reply: StoreCommentReply | null
 }
 
 type StoreCommentPage = {
   items: StoreComment[]
   page: number
   has_more: boolean
-  total_count?: number
+  total_count: number
 }
 
 function commentsPath(storeId: string) {
@@ -48,5 +62,25 @@ export const storeCommentsService = {
 
   remove(storeId: string, commentId: string) {
     return apiRequest<void>(commentPath(storeId, commentId), { method: 'DELETE' })
+  },
+
+  setLike(storeId: string, commentId: string, liked: boolean) {
+    return apiRequest<StoreCommentLike>(`${commentPath(storeId, commentId)}/like`, {
+      method: liked ? 'PUT' : 'DELETE',
+    })
+  },
+
+  report(storeId: string, commentId: string, reason: string) {
+    return apiRequest<StoreCommentReport>(`${commentPath(storeId, commentId)}/reports`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    })
+  },
+
+  reply(storeId: string, commentId: string, body: string) {
+    return apiRequest<StoreCommentReply>(`${commentPath(storeId, commentId)}/reply`, {
+      method: 'PUT',
+      body: JSON.stringify({ body }),
+    })
   },
 }

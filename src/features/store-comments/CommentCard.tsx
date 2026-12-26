@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Flag, Heart, UserRound } from 'lucide-react'
-import type { StoreComment } from '@/services/storeCommentsService'
-
-export const commentCardClass =
-  'rounded-[16px] border border-[#E6E0D5] bg-[#FFFFFF] p-4 dark:border-border-default dark:bg-surface'
-export const commentMutedClass = 'text-[#5C6760] dark:text-text-secondary'
-export const commentIconClass = `grid size-8 shrink-0 place-items-center rounded-[12px] ${commentMutedClass} enabled:hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed`
-export const commentFieldClass = `w-full resize-y rounded-[12px] border border-[#E6E0D5] bg-[#FAF6EE] p-2 text-sm leading-[22px] placeholder:text-[#5C6760] focus-visible:outline-2 focus-visible:outline-focus dark:border-border-default dark:bg-background dark:placeholder:text-text-secondary`
-export const commentButtonClass = 'h-11! rounded-[12px]!'
+import { ApiError } from '@/lib/api/client'
+import {
+  storeCommentsService,
+  type StoreComment,
+  type StoreCommentLike,
+} from '@/services/storeCommentsService'
+import { CommentReportDialog } from './CommentReportDialog'
+import { commentCardClass, commentIconClass, commentMutedClass } from './commentStyles'
 
 const commentDate = new Intl.DateTimeFormat('fa-IR', {
   day: 'numeric',
@@ -18,8 +18,12 @@ const commentDate = new Intl.DateTimeFormat('fa-IR', {
 
 export function CommentCard({
   comment,
+  storeId,
   storeName,
   owned = false,
+  canInteract,
+  busy,
+  onLikeChange,
   beforeReport,
   afterReport,
   bodyEditor,
@@ -27,15 +31,43 @@ export function CommentCard({
   replyEditor,
 }: {
   comment: StoreComment
+  storeId: string
   storeName: string
   owned?: boolean
+  canInteract: boolean
+  busy: boolean
+  onLikeChange: (result: StoreCommentLike) => void
   beforeReport?: ReactNode
   afterReport?: ReactNode
   bodyEditor?: ReactNode
   replyButton?: ReactNode
   replyEditor?: ReactNode
 }) {
+  const [liking, setLiking] = useState(false)
+  const [likeError, setLikeError] = useState('')
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportMessage, setReportMessage] = useState('')
   const liked = comment.liked_by_viewer === true
+  const likeLabel = liked ? 'لغو پسند دیدگاه' : 'پسندیدن دیدگاه'
+  const reportLabel = reportMessage ? 'دیدگاه گزارش شده است' : 'گزارش دیدگاه'
+  const signInHint = 'برای انجام این کار با حساب مشتری یا فروشنده وارد شوید.'
+
+  async function toggleLike() {
+    if (!canInteract || busy || liking) return
+    setLiking(true)
+    setLikeError('')
+    try {
+      onLikeChange(await storeCommentsService.setLike(storeId, comment.id, !liked))
+    } catch (error) {
+      setLikeError(
+        error instanceof ApiError && (error.status === 401 || error.status === 403)
+          ? error.message
+          : 'به‌روزرسانی پسند دیدگاه ناموفق بود. دوباره تلاش کنید.',
+      )
+    } finally {
+      setLiking(false)
+    }
+  }
 
   return (
     <article
@@ -64,12 +96,18 @@ export function CommentCard({
           {beforeReport}
           <button
             type="button"
-            disabled
+            disabled={!canInteract || busy || Boolean(reportMessage)}
             className={commentIconClass}
-            aria-label="گزارش دیدگاه"
-            title="گزارش دیدگاه فعلاً در دسترس نیست"
+            aria-label={reportLabel}
+            title={canInteract ? reportLabel : signInHint}
+            onClick={() => setReportOpen(true)}
           >
-            <Flag className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+            <Flag
+              className="size-[18px]"
+              fill={reportMessage ? 'currentColor' : 'none'}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           </button>
           {afterReport}
         </div>
@@ -99,11 +137,13 @@ export function CommentCard({
         {replyButton}
         <button
           type="button"
-          disabled
-          className={`inline-flex h-7 cursor-not-allowed items-center justify-center gap-1 rounded-full border px-2 text-xs leading-[18px] font-medium ${liked ? 'border-[#C93B3B] bg-[#FDECEC] text-[#C93B3B]' : `border-[#E6E0D5] dark:border-border-default ${commentMutedClass}`}`}
-          aria-label={liked ? 'لغو پسند دیدگاه' : 'پسندیدن دیدگاه'}
+          disabled={!canInteract || busy || liking}
+          className={`inline-flex h-7 items-center justify-center gap-1 rounded-full border px-2 text-xs leading-[18px] font-medium focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed ${liked ? 'border-[#C93B3B] bg-[#FDECEC] text-[#C93B3B]' : `border-[#E6E0D5] enabled:hover:bg-surface-secondary dark:border-border-default ${commentMutedClass}`}`}
+          aria-label={`${likeLabel}، ${comment.like_count?.toLocaleString('fa-IR') ?? '—'} پسند`}
           aria-pressed={liked}
-          title="پسندیدن دیدگاه فعلاً در دسترس نیست"
+          aria-busy={liking || undefined}
+          title={canInteract ? likeLabel : signInHint}
+          onClick={() => void toggleLike()}
         >
           <Heart
             className="size-[18px]"
@@ -114,7 +154,24 @@ export function CommentCard({
           <span>{comment.like_count?.toLocaleString('fa-IR') ?? '—'}</span>
         </button>
       </footer>
+      {likeError && <p role="alert" className="text-xs text-error">{likeError}</p>}
+      {reportMessage && (
+        <p role="status" className={`text-xs ${commentMutedClass}`}>
+          {reportMessage}
+        </p>
+      )}
       {replyEditor}
+      {reportOpen && (
+        <CommentReportDialog
+          storeId={storeId}
+          commentId={comment.id}
+          onClose={() => setReportOpen(false)}
+          onReported={(message) => {
+            setReportMessage(message)
+            setReportOpen(false)
+          }}
+        />
+      )}
     </article>
   )
 }
