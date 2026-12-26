@@ -44,6 +44,41 @@ These tests mock HTTP responses and verify endpoint paths, authorization headers
 category loading, the create-request JSON payload, and the no-backend preview flow. They do not
 require a running backend or a browser.
 
+## End-to-end API tests
+
+The E2E suites run against a real backend, so they are not part of `npm test`. They need:
+
+- the Go API reachable at `E2E_API_BASE_URL` (default `http://localhost:8080`, no `/api` prefix),
+- `OTP_EXPOSE_CODE=true` on that backend, so the tests can read the `debug_code` of the login OTP,
+- a seeded database (backend `make seed`, or the Compose `seed` profile) with the demo accounts.
+
+```sh
+npm run test:e2e:vendor-offers      # vendor offer CRUD, publish/unpublish, ownership
+npm run test:e2e:customer-checkout  # customer login → browse → checkout → confirmation → history
+npm run test:e2e                    # both suites, one after another
+```
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `E2E_API_BASE_URL` | `http://localhost:8080` | Backend base URL (routes without `/api`) |
+| `E2E_VENDOR_PHONE` | `+989000000002` | Vendor that owns the store used by the fixtures |
+| `E2E_CUSTOMER_PHONE` | `+989000000004` | Customer that completes the checkout |
+| `E2E_OTHER_CUSTOMER_PHONE` | `+989000000005` | Second customer used for the ownership checks |
+
+The development seeder creates `+989000000001` (admin), `+989000000002`/`+989000000003` (vendors) and
+`+989000000004`/`+989000000005` (customers); override the variables above if your environment uses
+different numbers.
+
+Both suites log in three phones. With the backend default `OTP_RESEND_COOLDOWN=1m`, running the two
+suites back to back can answer `OTP_RESEND_TOO_SOON` because they share demo numbers; for local E2E
+runs set `OTP_RESEND_COOLDOWN=0` in the backend `.env`, or wait a minute between the suites.
+
+The customer suite publishes its own surprise bag through the vendor API, so it does not depend on
+seeded offers. It verifies the store catalogue, offer details, checkout guardrails, the backend
+calculated amount, the stock decrement, the confirmation response, order history, customer
+ownership, and idempotent retries. Cleanup unpublishes the fixture offer; the backend keeps offers
+that already have orders (delete answers 409), which the test asserts as well.
+
 ## Containers
 
 Build and run the frontend locally:
