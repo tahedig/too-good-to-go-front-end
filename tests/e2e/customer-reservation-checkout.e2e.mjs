@@ -36,6 +36,44 @@ async function request(path, { method = 'GET', token, body, headers: extraHeader
   return { status: response.status, data, headers: response.headers }
 }
 
+function previewBody(data, limit = 160) {
+  const text = typeof data === 'string' ? data : JSON.stringify(data)
+  const compact = (text ?? '').replace(/\s+/g, ' ').trim() || '(empty body)'
+  return compact.length > limit ? `${compact.slice(0, limit)}…` : compact
+}
+
+/** Fails with an actionable message when something other than the Go API owns the port. */
+async function assertBackendHealthy() {
+  const health = await request('/health')
+  if (health.status === 200) return
+
+  const port = new URL(BASE_URL).port || (BASE_URL.startsWith('https') ? '443' : '80')
+  const contentType = health.headers.get('content-type') ?? 'unknown content type'
+  const looksLikeFrontend =
+    typeof health.data === 'string' && /<html|<!doctype|<div id=/i.test(health.data)
+
+  const lines = [
+    `Backend health check failed: GET ${BASE_URL}/health returned ${health.status}, expected 200.`,
+    `Response: ${previewBody(health.data)} (${contentType})`,
+  ]
+  if (looksLikeFrontend) {
+    lines.push('That response is an HTML page, so a web server answers here instead of the Go API.')
+  }
+  lines.push(
+    '',
+    'The E2E suites call the Go API directly, so it has to own this address:',
+    `  1. See what is listening:  ss -ltnp | grep :${port}    (or: lsof -i :${port})`,
+    '  2. See the containers:     docker ps',
+    '  3. Start the backend:      docker compose up -d --build   (backend repo, then seed)',
+    `  4. Re-check by hand:       curl -i ${BASE_URL}/health`,
+    '  5. API on another port?    E2E_API_BASE_URL=http://localhost:<port> npm run test:e2e:customer-checkout',
+    '',
+    'A 404 here usually means the port belongs to the frontend container/dev server, a bare nginx,',
+    'or the backend is not running yet — it is not an application bug.',
+  )
+  assert.fail(lines.join('\n'))
+}
+
 async function loginWithOtp(phone) {
   const otpReq = await request('/auth/otp/request', {
     method: 'POST',
@@ -132,8 +170,7 @@ async function offerStock(offerId) {
 
 test('E2E: customer reservation and checkout flow', async () => {
   // 1. Backend health check
-  const health = await request('/health')
-  assert.equal(health.status, 200, `Backend health check failed at ${BASE_URL}/health`)
+  await assertBackendHealthy()
 
   // 2. Authenticate the selling vendor, the customer, and a second customer
   const vendor = await loginWithOtp(VENDOR_PHONE)

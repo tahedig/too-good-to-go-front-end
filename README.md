@@ -79,6 +79,21 @@ calculated amount, the stock decrement, the confirmation response, order history
 ownership, and idempotent retries. Cleanup unpublishes the fixture offer; the backend keeps offers
 that already have orders (delete answers 409), which the test asserts as well.
 
+Both suites fail on step 1 (`GET /health`) when the API is not the process listening on that address.
+The customer suite prints the response it received plus the checks below; the vendor suite shows only
+the status code.
+
+| Symptom on step 1 | Meaning |
+| --- | --- |
+| `404` with an HTML body | A web server (frontend container, dev server, bare nginx) owns the port |
+| `404` with JSON `NOT_FOUND` | Another API version/route prefix is running there |
+| `ECONNREFUSED` | Nothing listens yet — start the backend |
+| `503` | The API is up but a dependency (`postgres`, `redis`) is unhealthy; check `GET /health` body |
+
+`docker compose up` in **this** repository publishes the frontend container on port `3000`
+(`compose.yaml`), and the staging Compose file can bind it to `127.0.0.1:8080`; stop that container
+before running the E2E suites, or point `E2E_API_BASE_URL` at the real API port.
+
 ## Containers
 
 Build and run the frontend locally:
