@@ -7,14 +7,14 @@ import { InlineAlert } from '@/components/ui/InlineAlert'
 import { getCurrentAuth } from '@/features/auth/session'
 import { ApiError } from '@/lib/api/client'
 import { storeCommentsService } from '@/services/storeCommentsService'
+import { CommentCard } from './CommentCard'
 import {
-  CommentCard,
   commentButtonClass,
   commentCardClass,
   commentFieldClass,
   commentIconClass,
   commentMutedClass,
-} from './CommentCard'
+} from './commentStyles'
 import { useStoreComments } from './useStoreComments'
 
 const commentLimit = 2000
@@ -110,10 +110,14 @@ export function StoreComments({ storeId, storeName }: { storeId: string; storeNa
   const location = useLocation()
   const auth = getCurrentAuth()
   const customerId = auth?.role === 'customer' && !auth.expired ? auth.userId : null
+  const canInteract = Boolean(
+    auth && !auth.expired && (auth.role === 'customer' || auth.role === 'vendor'),
+  )
   const loginPath = `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`
   const {
     comments,
     setComments,
+    updateComment,
     page,
     hasMore,
     totalCount,
@@ -150,7 +154,7 @@ export function StoreComments({ storeId, storeName }: { storeId: string; storeNa
     setEditError('')
     try {
       const comment = await storeCommentsService.update(storeId, id, body)
-      setComments((current) => current.map((item) => (item.id === id ? comment : item)))
+      updateComment(id, { body: comment.body, updated_at: comment.updated_at })
       setEditingId(null)
       return true
     } catch (error) {
@@ -205,8 +209,12 @@ export function StoreComments({ storeId, storeName }: { storeId: string; storeNa
           <CommentCard
             key={comment.id}
             comment={comment}
+            storeId={storeId}
             storeName={storeName}
             owned={owned}
+            canInteract={canInteract}
+            busy={busy}
+            onLikeChange={(result) => updateComment(comment.id, result)}
             beforeReport={
               owned &&
               !editing && (
