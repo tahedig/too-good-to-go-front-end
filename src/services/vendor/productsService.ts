@@ -34,40 +34,40 @@ export type VendorProductsLoadResult = {
   canManageProducts: boolean
 }
 
-type CatalogueOfferCardDto = {
+type VendorOfferDto = {
   id: string
+  store_id: string
+  offer_type: string
+  category_id?: number | null
   title: string
+  description: string
   image_url?: string | null
-  price: number
+  images?: string[] | null
   original_price: number
+  discount_price: number
+  discount_percent: number
+  quantity_total: number
   quantity_available: number
+  max_per_user: number
   pickup_start: string
   pickup_end: string
-  category_name?: string
-  store?: { id?: string; name?: string }
-}
-
-type CatalogueOfferListDto = {
-  items: CatalogueOfferCardDto[]
-  has_more: boolean
-  next_cursor?: string | null
-}
-
-type OfferDetailDto = {
-  id: string
-  title?: string
-  description?: string
-  image_url?: string | null
-  price?: number
-  original_price?: number
-  quantity_available?: number
-  pickup_start?: string
-  pickup_end?: string
   cancellation_deadline?: string | null
-  category_name?: string
-  allergens?: Array<{ value: string; label: string }>
+  allergens?: string[] | null
   allergens_declared?: boolean
-  store?: { id?: string; name?: string }
+  status: string
+  published_at?: string | null
+  created_at: string
+  updated_at: string
+}
+
+type VendorOfferListDto = {
+  offers: VendorOfferDto[]
+  pagination: {
+    page: number
+    limit: number
+    total_items: number
+    total_pages: number
+  }
 }
 
 export const UNSUPPORTED_PRODUCT_MUTATION_MESSAGE =
@@ -185,88 +185,163 @@ function formatCancellationTime(deadline: string | null | undefined, fallback: s
   return tehranTime.format(ms)
 }
 
-function resolveAllergenValue(detail: OfferDetailDto | null): string {
-  if (!detail?.allergens_declared) return 'unknown'
-  if (!Array.isArray(detail.allergens) || detail.allergens.length === 0) return 'none'
-  return detail.allergens[0]?.value || 'unknown'
+function resolveAllergenValue(offer: VendorOfferDto): string {
+  if (!offer.allergens_declared) return 'unknown'
+  if (!Array.isArray(offer.allergens) || offer.allergens.length === 0) return 'none'
+  return offer.allergens[0] || 'unknown'
 }
 
-function mapOfferToProduct(
-  card: CatalogueOfferCardDto,
+function normalizeOfferStatus(status: string | undefined): StoredProduct['status'] {
+  if (status === 'active' || status === 'published') return 'active'
+  if (status === 'inactive' || status === 'unpublished') return 'inactive'
+  if (status === 'ended') return 'ended'
+  return 'draft'
+}
+
+function mapVendorOfferToProduct(
+  offer: VendorOfferDto,
   storeFallback: VendorProductStoreSummary,
-  detail: OfferDetailDto | null,
+  categoriesById: Map<number, string>,
 ): StoredProduct {
-  const pickupStart = detail?.pickup_start ?? card.pickup_start
-  const pickupEnd = detail?.pickup_end ?? card.pickup_end
-  const window = toPickupWindowFromTimestamps(pickupStart, pickupEnd, pickupStart)
-  const available = Math.max(0, detail?.quantity_available ?? card.quantity_available)
-  const image = detail?.image_url ?? card.image_url ?? undefined
+  const window = toPickupWindowFromTimestamps(
+    offer.pickup_start,
+    offer.pickup_end,
+    offer.pickup_start,
+  )
+  const total = Math.max(0, offer.quantity_total ?? offer.quantity_available ?? 0)
+  const available = Math.max(0, offer.quantity_available ?? 0)
+  const reserved = Math.max(0, total - available)
+  const images =
+    Array.isArray(offer.images) && offer.images.length > 0
+      ? offer.images.filter(Boolean)
+      : offer.image_url
+        ? [offer.image_url]
+        : []
+  const category =
+    (offer.category_id != null ? categoriesById.get(offer.category_id) : undefined) ??
+    (storeFallback.category || 'نامشخص')
 
   return {
-    id: card.id,
-    name: detail?.title ?? card.title,
-    store: detail?.store?.name ?? card.store?.name ?? storeFallback.name,
-    category: detail?.category_name ?? card.category_name ?? (storeFallback.category || 'نامشخص'),
-    price: detail?.price ?? card.price,
-    originalPrice: detail?.original_price ?? card.original_price,
-    imageSrc: image,
-    status: available > 0 ? 'active' : 'ended',
+    id: offer.id,
+    name: offer.title,
+    store: storeFallback.name,
+    category,
+    price: offer.discount_price,
+    originalPrice: offer.original_price,
+    imageSrc: images[0],
+    status: normalizeOfferStatus(offer.status),
     inventory: {
-      total: available,
-      reserved: 0,
+      total,
+      reserved,
       available,
     },
-    description: detail?.description ?? '',
+    description: offer.description ?? '',
     pickupDate: window.pickupDate,
     startTime: window.startTime,
     endTime: window.endTime,
-    cancellationTime: formatCancellationTime(detail?.cancellation_deadline, window.startTime),
-    allergens: resolveAllergenValue(detail),
-    images: image ? [image] : [],
+    cancellationTime: formatCancellationTime(offer.cancellation_deadline, window.startTime),
+    allergens: resolveAllergenValue(offer),
+    images,
   }
 }
 
-async function fetchOfferDetail(
-  offerId: string,
-  signal?: AbortSignal,
-): Promise<OfferDetailDto | null> {
+function toTehranIso(date: string, time: string): string | null {
+  if (!date || !time) return null
+  const normalizedTime = time.length === 5 ? `${time}:00` : time
+  return `${date}T${normalizedTime}+03:30`
+}
+
+function buildAllergensPayload(allergens: string): {
+  allergens: string[]
+  allergens_declared: boolean
+} {
+  if (!allergens || allergens === 'unknown') {
+    return { allergens: [], allergens_declared: false }
+  }
+  if (allergens === 'none') {
+    return { allergens: [], allergens_declared: true }
+  }
+  return { allergens: [allergens], allergens_declared: true }
+}
+
+function buildOfferRequestPayload(
+  input: ProductInput,
+  categories: StoreCategoryOption[],
+): Record<string, unknown> {
+  const categoryMatch = categories.find((cat) => cat.name === input.category)
+  const remoteImages = input.images.filter((url) => /^https?:\/\//i.test(url))
+  const pickupStart = toTehranIso(input.pickupDate, input.startTime)
+  const pickupEnd = toTehranIso(input.pickupDate, input.endTime)
+  const cancellationDeadline = toTehranIso(input.pickupDate, input.cancellationTime)
+  const allergenPayload = buildAllergensPayload(input.allergens)
+
+  const payload: Record<string, unknown> = {
+    offer_type: 'surprise_bag',
+    title: input.name.trim(),
+    description: input.description.trim(),
+    original_price: input.originalPrice,
+    discount_price: input.price,
+    quantity: input.quantity,
+    allergens: allergenPayload.allergens,
+    allergens_declared: allergenPayload.allergens_declared,
+    status: input.status === 'active' ? 'active' : input.status === 'inactive' ? 'inactive' : 'draft',
+  }
+
+  if (categoryMatch) {
+    payload.category_id = categoryMatch.id
+  }
+  if (remoteImages.length > 0) {
+    payload.image_url = remoteImages[0]
+    payload.images = remoteImages
+  }
+  if (pickupStart && pickupEnd) {
+    payload.pickup_start = pickupStart
+    payload.pickup_end = pickupEnd
+  } else if (input.pickupDate && input.startTime && input.endTime) {
+    payload.pickup_date = input.pickupDate
+    payload.pickup_start_time = input.startTime
+    payload.pickup_end_time = input.endTime
+  }
+  if (cancellationDeadline) {
+    payload.cancellation_deadline = cancellationDeadline
+  }
+
+  return payload
+}
+
+async function listCategoriesSafe(signal?: AbortSignal): Promise<StoreCategoryOption[]> {
   try {
-    return await apiRequest<OfferDetailDto>(`/offers/${encodeURIComponent(offerId)}`, { signal })
-  } catch (error) {
-    if (isUnavailableStatus(error)) return null
-    throw error
+    return await storeService.listCategories(signal)
+  } catch {
+    return []
   }
 }
 
-async function listStoreOffers(
+async function listVendorStoreOffers(
   store: VendorProductStoreSummary,
+  categoriesById: Map<number, string>,
   signal?: AbortSignal,
 ): Promise<{ offers: StoredProduct[]; supported: boolean }> {
-  const cards = new Map<string, CatalogueOfferCardDto>()
-  const seenCursors = new Set<string>()
-  let cursor: string | null = null
+  const offers = new Map<string, VendorOfferDto>()
+  let page = 1
 
   try {
     while (true) {
-      const params = new URLSearchParams({ limit: '50' })
-      if (cursor) params.set('cursor', cursor)
-      const page = await apiRequest<CatalogueOfferListDto>(
-        `/stores/${encodeURIComponent(store.id)}/offers?${params}`,
+      const params = new URLSearchParams({ page: String(page), limit: '100' })
+      const response = await apiRequest<VendorOfferListDto>(
+        `/vendor/stores/${encodeURIComponent(store.id)}/offers?${params}`,
         { signal },
       )
-      if (!Array.isArray(page?.items)) {
+      if (!Array.isArray(response?.offers)) {
         throw new Error('ساختار پاسخ محصولات فروشگاه از سرور معتبر نیست.')
       }
-      for (const item of page.items) {
+      for (const item of response.offers) {
         if (!item?.id) continue
-        cards.set(item.id, item)
+        offers.set(item.id, item)
       }
-      if (!page.has_more) break
-      if (!page.next_cursor || seenCursors.has(page.next_cursor)) {
-        throw new Error('صفحه‌بندی محصولات فروشگاه از سرور معتبر نیست.')
-      }
-      seenCursors.add(page.next_cursor)
-      cursor = page.next_cursor
+      const totalPages = response.pagination?.total_pages ?? 1
+      if (page >= totalPages || response.offers.length === 0) break
+      page += 1
     }
   } catch (error) {
     if (isUnavailableStatus(error)) {
@@ -275,11 +350,10 @@ async function listStoreOffers(
     throw error
   }
 
-  const cardList = [...cards.values()]
-  const details = await Promise.all(cardList.map((card) => fetchOfferDetail(card.id, signal)))
-
   return {
-    offers: cardList.map((card, index) => mapOfferToProduct(card, store, details[index] ?? null)),
+    offers: [...offers.values()].map((offer) =>
+      mapVendorOfferToProduct(offer, store, categoriesById),
+    ),
     supported: true,
   }
 }
@@ -306,12 +380,6 @@ async function loadLiveContext(signal?: AbortSignal): Promise<{
 
 function previewAllowed(preview?: boolean): boolean {
   return Boolean(preview && import.meta.env.DEV)
-}
-
-function assertMutablePreview(preview?: boolean): void {
-  if (!previewAllowed(preview)) {
-    throw new ApiError(UNSUPPORTED_PRODUCT_MUTATION_MESSAGE, 501)
-  }
 }
 
 export const vendorProductsService = {
@@ -362,20 +430,24 @@ export const vendorProductsService = {
       }
     }
 
-    const { stores, pendingRequests } = await loadLiveContext(options.signal)
-    const approvedStores = stores.filter((store) => store.status === 'approved')
-    if (approvedStores.length === 0) {
+    const [{ stores, pendingRequests }, categories] = await Promise.all([
+      loadLiveContext(options.signal),
+      listCategoriesSafe(options.signal),
+    ])
+    const categoriesById = new Map(categories.map((cat) => [cat.id, cat.name]))
+
+    if (stores.length === 0) {
       return {
         products: [],
         stores,
         pendingRequests,
         catalogueSupported: true,
-        canManageProducts: false,
+        canManageProducts: true,
       }
     }
 
     const results = await Promise.all(
-      approvedStores.map((store) => listStoreOffers(store, options.signal)),
+      stores.map((store) => listVendorStoreOffers(store, categoriesById, options.signal)),
     )
     const catalogueSupported = results.some((result) => result.supported)
     const products = results.flatMap((result) => result.offers)
@@ -385,7 +457,7 @@ export const vendorProductsService = {
       stores,
       pendingRequests,
       catalogueSupported,
-      canManageProducts: false,
+      canManageProducts: true,
     }
   },
 
@@ -402,16 +474,54 @@ export const vendorProductsService = {
       return readDemoProducts().find((product) => product.id === id)
     }
 
-    const { products } = await this.listWithContext(options)
-    return products.find((product) => product.id === id)
+    const [{ stores }, categories] = await Promise.all([
+      loadLiveContext(options.signal),
+      listCategoriesSafe(options.signal),
+    ])
+    const categoriesById = new Map(categories.map((cat) => [cat.id, cat.name]))
+
+    try {
+      const offer = await apiRequest<VendorOfferDto>(
+        `/vendor/offers/${encodeURIComponent(id)}`,
+        { signal: options.signal },
+      )
+      const storeFallback = stores.find((store) => store.id === offer.store_id) ?? {
+        id: offer.store_id,
+        name: 'فروشگاه',
+        status: 'approved' as const,
+        statusLabel: 'تأییدشده',
+        category: '',
+      }
+      return mapVendorOfferToProduct(offer, storeFallback, categoriesById)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return undefined
+      throw error
+    }
   },
 
   async create(input: ProductInput, options: { preview?: boolean } = {}): Promise<StoredProduct> {
-    assertMutablePreview(options.preview)
-    const products = readDemoProducts()
-    const created = persistDemo(input, undefined)
-    writeDemoProducts([created, ...products])
-    return created
+    if (previewAllowed(options.preview)) {
+      const products = readDemoProducts()
+      const created = persistDemo(input, undefined)
+      writeDemoProducts([created, ...products])
+      return created
+    }
+
+    const [{ stores }, categories] = await Promise.all([loadLiveContext(), listCategoriesSafe()])
+    const store = stores.find((item) => item.name === input.store)
+    if (!store) {
+      throw new Error('فروشگاه انتخاب‌شده پیدا نشد.')
+    }
+    const categoriesById = new Map(categories.map((cat) => [cat.id, cat.name]))
+    const payload = buildOfferRequestPayload(input, categories)
+    const created = await apiRequest<VendorOfferDto>(
+      `/vendor/stores/${encodeURIComponent(store.id)}/offers`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    )
+    return mapVendorOfferToProduct(created, store, categoriesById)
   },
 
   async update(
@@ -419,53 +529,88 @@ export const vendorProductsService = {
     input: ProductInput,
     options: { preview?: boolean } = {},
   ): Promise<StoredProduct> {
-    assertMutablePreview(options.preview)
-    const products = readDemoProducts()
-    const existing = products.find((product) => product.id === id)
-    if (!existing) throw new Error('محصول پیدا نشد.')
+    if (previewAllowed(options.preview)) {
+      const products = readDemoProducts()
+      const existing = products.find((product) => product.id === id)
+      if (!existing) throw new Error('محصول پیدا نشد.')
 
-    const updated = persistDemo(input, existing)
-    writeDemoProducts(products.map((product) => (product.id === id ? updated : product)))
-    return updated
+      const updated = persistDemo(input, existing)
+      writeDemoProducts(products.map((product) => (product.id === id ? updated : product)))
+      return updated
+    }
+
+    const [{ stores }, categories] = await Promise.all([loadLiveContext(), listCategoriesSafe()])
+    const categoriesById = new Map(categories.map((cat) => [cat.id, cat.name]))
+    const payload = buildOfferRequestPayload(input, categories)
+    const updated = await apiRequest<VendorOfferDto>(`/vendor/offers/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+    const storeFallback = stores.find((item) => item.id === updated.store_id) ?? {
+      id: updated.store_id,
+      name: input.store || 'فروشگاه',
+      status: 'approved' as const,
+      statusLabel: 'تأییدشده',
+      category: input.category,
+    }
+    return mapVendorOfferToProduct(updated, storeFallback, categoriesById)
   },
 
   async remove(id: string, options: { preview?: boolean } = {}): Promise<void> {
-    assertMutablePreview(options.preview)
-    const products = readDemoProducts()
-    const product = products.find((item) => item.id === id)
-    if (!product) throw new Error('محصول پیدا نشد.')
-    if (product.inventory.reserved > 0) {
-      throw new Error('محصول دارای رزرو است و قابل حذف نیست. ابتدا رزروها را تعیین تکلیف کنید.')
+    if (previewAllowed(options.preview)) {
+      const products = readDemoProducts()
+      const product = products.find((item) => item.id === id)
+      if (!product) throw new Error('محصول پیدا نشد.')
+      if (product.inventory.reserved > 0) {
+        throw new Error('محصول دارای رزرو است و قابل حذف نیست. ابتدا رزروها را تعیین تکلیف کنید.')
+      }
+
+      writeDemoProducts(products.filter((item) => item.id !== id))
+      return
     }
 
-    writeDemoProducts(products.filter((item) => item.id !== id))
+    await apiRequest<null>(`/vendor/offers/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    })
   },
 
   async publish(id: string, options: { preview?: boolean } = {}): Promise<void> {
-    assertMutablePreview(options.preview)
-    const products = readDemoProducts()
-    const product = products.find((item) => item.id === id)
-    if (!product) throw new Error('محصول پیدا نشد.')
-    if (product.status === 'active') throw new Error('این محصول هم‌اکنون منتشرشده است.')
-    if (product.status === 'ended') {
-      throw new Error('محصول پایان‌یافته را ابتدا ویرایش و موجودی آن را تنظیم کنید.')
+    if (previewAllowed(options.preview)) {
+      const products = readDemoProducts()
+      const product = products.find((item) => item.id === id)
+      if (!product) throw new Error('محصول پیدا نشد.')
+      if (product.status === 'active') throw new Error('این محصول هم‌اکنون منتشرشده است.')
+      if (product.status === 'ended') {
+        throw new Error('محصول پایان‌یافته را ابتدا ویرایش و موجودی آن را تنظیم کنید.')
+      }
+
+      writeDemoProducts(
+        products.map((item) => (item.id === id ? { ...item, status: 'active' } : item)),
+      )
+      return
     }
 
-    writeDemoProducts(
-      products.map((item) => (item.id === id ? { ...item, status: 'active' } : item)),
-    )
+    await apiRequest<VendorOfferDto>(`/vendor/offers/${encodeURIComponent(id)}/publish`, {
+      method: 'POST',
+    })
   },
 
   async unpublish(id: string, options: { preview?: boolean } = {}): Promise<void> {
-    assertMutablePreview(options.preview)
-    const products = readDemoProducts()
-    const product = products.find((item) => item.id === id)
-    if (!product) throw new Error('محصول پیدا نشد.')
-    if (product.status !== 'active') throw new Error('این محصول منتشرشده نیست.')
+    if (previewAllowed(options.preview)) {
+      const products = readDemoProducts()
+      const product = products.find((item) => item.id === id)
+      if (!product) throw new Error('محصول پیدا نشد.')
+      if (product.status !== 'active') throw new Error('این محصول منتشرشده نیست.')
 
-    // Existing reservations remain intact; the product is only hidden from new customers.
-    writeDemoProducts(
-      products.map((item) => (item.id === id ? { ...item, status: 'inactive' } : item)),
-    )
+      // Existing reservations remain intact; the product is only hidden from new customers.
+      writeDemoProducts(
+        products.map((item) => (item.id === id ? { ...item, status: 'inactive' } : item)),
+      )
+      return
+    }
+
+    await apiRequest<VendorOfferDto>(`/vendor/offers/${encodeURIComponent(id)}/unpublish`, {
+      method: 'POST',
+    })
   },
 }

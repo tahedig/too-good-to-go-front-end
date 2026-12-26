@@ -52,7 +52,7 @@ function VerifyPickupModalContent({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/50 p-4 backdrop-blur-xs">
       <div className="w-full max-w-md rounded-xl border border-border-default bg-surface p-6 shadow-3">
         <div className="flex items-center justify-between border-b border-border-default/50 pb-4">
           <div className="flex items-center gap-2">

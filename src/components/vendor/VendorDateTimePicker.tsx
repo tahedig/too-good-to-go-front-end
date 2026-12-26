@@ -166,7 +166,7 @@ export function VendorDatePicker({
           if (!open) setCalendarMonth(null)
           setOpen(!open)
         }}
-        className={`flex h-[46px] w-full items-center gap-3 rounded-md border bg-surface px-3 text-label-md font-semibold transition-colors hover:bg-surface-secondary ${error ? 'border-error' : 'border-[#D1D6CC]'}`}
+        className={`flex h-[46px] w-full items-center gap-3 rounded-md border bg-surface px-3 text-label-md font-semibold transition-colors hover:bg-surface-secondary ${error ? 'border-error' : 'border-border-muted'}`}
       >
         <span id={`${id}-value`} className="min-w-0 flex-1 text-start">
           {isValidDate(value) ? formatJalaliDate(value) : 'انتخاب تاریخ'}
@@ -182,7 +182,7 @@ export function VendorDatePicker({
           id={popupId}
           role="dialog"
           aria-label={caption}
-          className={`mt-2 w-full min-w-[272px] max-w-[320px] rounded-md border border-[#D1D6CC] bg-surface p-3 ${inline ? '' : 'absolute start-0 top-full z-40 shadow-3'}`}
+          className={`mt-2 w-full min-w-[272px] max-w-[320px] rounded-md border border-border-muted bg-surface p-3 ${inline ? '' : 'absolute start-0 top-full z-40 shadow-3'}`}
         >
           <div className="mb-2 flex items-center justify-between gap-2">
             <button
@@ -272,7 +272,7 @@ export function VendorTimePicker({ id, value, onChange, error, label }: PickerPr
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-error` : undefined}
         onClick={() => setOpen((current) => !current)}
-        className={`flex h-[46px] w-full items-center gap-3 rounded-md border bg-surface px-3 text-label-md font-semibold transition-colors hover:bg-surface-secondary ${error ? 'border-error' : 'border-[#D1D6CC]'}`}
+        className={`flex h-[46px] w-full items-center gap-3 rounded-md border bg-surface px-3 text-label-md font-semibold transition-colors hover:bg-surface-secondary ${error ? 'border-error' : 'border-border-muted'}`}
       >
         <span className="flex-1 text-start">{value ? toPersianDigits(value) : 'انتخاب ساعت'}</span>
         <Clock3 className="size-5" strokeWidth={1.75} />
@@ -286,7 +286,7 @@ export function VendorTimePicker({ id, value, onChange, error, label }: PickerPr
           id={popupId}
           role="listbox"
           aria-label={label}
-          className="absolute start-0 top-[54px] z-40 w-full min-w-[294px] rounded-md border border-[#D1D6CC] bg-surface p-3 shadow-3 sm:w-[318px]"
+          className="absolute start-0 top-[54px] z-40 w-full min-w-[294px] rounded-md border border-border-muted bg-surface p-3 shadow-3 sm:w-[318px]"
         >
           <p className="mb-3 text-body-lg font-semibold">انتخاب ساعت</p>
           <div className="max-h-[220px] overflow-y-auto pe-1">

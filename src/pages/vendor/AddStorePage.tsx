@@ -119,11 +119,7 @@ function LocationPicker({
             longitude: 51.3 + ((event.clientX - bounds.left) / bounds.width) * 0.18,
           })
         }}
-        className="relative h-50 w-full overflow-hidden rounded-[10px] bg-[#e3e9da]"
-        style={{
-          backgroundImage:
-            'linear-gradient(28deg, transparent 46%, #fff 47%, #fff 50%, transparent 51%), linear-gradient(112deg, transparent 38%, #fff 39%, #fff 42%, transparent 43%), linear-gradient(165deg, transparent 65%, #d2ddc9 66%, #d2ddc9 74%, transparent 75%)',
-        }}
+        className="map-picker-pattern relative h-50 w-full overflow-hidden rounded-[10px] bg-map-picker"
       >
         <MapPin
           className="absolute start-1/2 top-1/2 size-9 -translate-x-1/2 -translate-y-full fill-error-subtle text-error"

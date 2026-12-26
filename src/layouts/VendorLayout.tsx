@@ -339,7 +339,7 @@ export default function VendorLayout() {
         aria-hidden={!menuOpen}
       >
         <div
-          className={`absolute inset-0 bg-primary/40 transition-opacity duration-200 ${
+          className={`absolute inset-0 bg-overlay/40 transition-opacity duration-200 ${
             menuOpen ? 'opacity-100' : 'opacity-0'
           }`}
           onClick={closeMenu}

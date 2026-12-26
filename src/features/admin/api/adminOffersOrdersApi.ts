@@ -2,7 +2,7 @@ import { apiRequest } from '@/lib/api/client'
 import { formatVendorDate } from '@/features/vendor-approval/constants'
 
 const ORDER_STATUS_META: Record<string, { label: string; className: string }> = {
-  pending_payment: { label: 'در انتظار پرداخت', className: 'bg-accent-subtle text-warning' },
+  pending_payment: { label: 'در انتظار پرداخت', className: 'bg-warning-subtle text-warning' },
   paid: { label: 'پرداخت‌شده', className: 'bg-surface-sage text-success' },
   ready: { label: 'آماده تحویل', className: 'bg-surface-sage text-success' },
   completed: { label: 'تحویل‌شده', className: 'bg-surface-sage text-primary' },

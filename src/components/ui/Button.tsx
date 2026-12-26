@@ -36,13 +36,13 @@ const variantStyles: Record<ButtonVariant, Record<ButtonState, string>> = {
     disabled: 'bg-surface-secondary text-text-disabled',
   },
   secondary: {
-    idle: 'border-[1.5px] border-primary bg-surface text-primary hover:bg-primary-subtle active:bg-surface-sage',
-    loading: 'border-[1.5px] border-primary bg-surface text-primary',
+    idle: 'border-[1.5px] border-primary bg-surface text-interactive hover:bg-primary-subtle active:bg-surface-sage',
+    loading: 'border-[1.5px] border-primary bg-surface text-interactive',
     disabled: 'border-[1.5px] border-border-default bg-surface text-text-disabled',
   },
   tertiary: {
-    idle: 'bg-transparent text-primary hover:bg-primary-subtle active:bg-surface-sage',
-    loading: 'bg-transparent text-primary',
+    idle: 'bg-transparent text-interactive hover:bg-primary-subtle active:bg-surface-sage',
+    loading: 'bg-transparent text-interactive',
     disabled: 'bg-transparent text-text-disabled',
   },
   destructive: {

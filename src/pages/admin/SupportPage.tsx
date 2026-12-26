@@ -19,7 +19,7 @@ import { formatNumber } from '@/lib/format'
 
 const STATUS_META: Record<SupportTicketStatus, { label: string; className: string }> = {
   open: { label: 'باز', className: 'bg-error-subtle text-error' },
-  in_progress: { label: 'در حال بررسی', className: 'bg-accent-subtle text-warning' },
+  in_progress: { label: 'در حال بررسی', className: 'bg-warning-subtle text-warning' },
   resolved: { label: 'بسته‌شده', className: 'bg-surface-sage text-success' },
 }
 
@@ -129,7 +129,7 @@ export default function AdminSupportPage() {
           [
             ['all', 'همه', 'bg-surface-sage'],
             ['open', 'باز', 'bg-error-subtle text-error'],
-            ['in_progress', 'در حال بررسی', 'bg-accent-subtle text-warning'],
+            ['in_progress', 'در حال بررسی', 'bg-warning-subtle text-warning'],
             ['resolved', 'بسته‌شده', 'bg-surface-sage text-success'],
           ] as const
         ).map(([value, label, tone]) => {

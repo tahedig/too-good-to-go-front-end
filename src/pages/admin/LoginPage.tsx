@@ -372,7 +372,7 @@ export default function AdminLoginPage() {
                 isLoading={resending}
                 disabled={resendSecondsLeft > 0 || submitting}
                 onClick={handleResend}
-                className={resendSecondsLeft > 0 ? 'border-primary! text-primary! opacity-45' : ''}
+                className={resendSecondsLeft > 0 ? 'border-primary! text-interactive! opacity-45' : ''}
               >
                 {resendSecondsLeft > 0
                   ? `ارسال دوباره ${formatCountdown(resendSecondsLeft)}`

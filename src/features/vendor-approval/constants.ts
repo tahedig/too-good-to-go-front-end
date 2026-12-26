@@ -9,7 +9,7 @@ export const STATUS_META: Record<
 > = {
   pending: {
     label: 'در انتظار بررسی',
-    className: 'bg-accent-subtle text-warning',
+    className: 'bg-warning-subtle text-warning',
     textClass: 'text-warning',
   },
   approved: {
