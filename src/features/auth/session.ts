@@ -1,6 +1,6 @@
 import { tokenStorage } from '@/services/tokenStorage'
 
-export type CurrentAuth = { role: string | null; expired: boolean }
+export type CurrentAuth = { role: string | null; expired: boolean; userId: string | null }
 
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {
@@ -16,7 +16,7 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
 }
 
 /**
- * Role and expiry for route guards, read from the OTP login's access token (JWT claims).
+ * Session details for UI checks, read from the access token (JWT claims).
  * This is UX only: the token is not verified here, the backend enforces access with 401/403.
  */
 export function getCurrentAuth(): CurrentAuth | null {
@@ -25,5 +25,6 @@ export function getCurrentAuth(): CurrentAuth | null {
   const payload = decodeJwtPayload(token)
   const role = typeof payload?.role === 'string' ? payload.role : null
   const expired = typeof payload?.exp === 'number' && payload.exp * 1000 <= Date.now()
-  return { role, expired }
+  const userId = typeof payload?.sub === 'string' ? payload.sub : null
+  return { role, expired, userId }
 }

@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useState } from 'react'
+import { storeCommentsService, type StoreComment } from '@/services/storeCommentsService'
+
+export function useStoreComments(storeId: string) {
+  const [comments, setComments] = useState<StoreComment[]>([])
+  const [page, setPage] = useState(1)
+  const [hasMore, setHasMore] = useState(false)
+  const [totalCount, setTotalCount] = useState<number>()
+  const [loading, setLoading] = useState(true)
+  const [failedPage, setFailedPage] = useState<number | null>(null)
+
+  const loadPage = useCallback(
+    async (nextPage: number, signal?: AbortSignal) => {
+      try {
+        const result = await storeCommentsService.list(storeId, nextPage, signal)
+        if (signal?.aborted) return
+        setComments((current) => {
+          if (nextPage === 1) return result.items
+          const ids = new Set(current.map(({ id }) => id))
+          return [...current, ...result.items.filter(({ id }) => !ids.has(id))]
+        })
+        setPage(result.page)
+        setHasMore(result.has_more)
+        setTotalCount(result.total_count)
+        setFailedPage(null)
+      } catch {
+        if (!signal?.aborted) setFailedPage(nextPage)
+      } finally {
+        if (!signal?.aborted) setLoading(false)
+      }
+    },
+    [storeId],
+  )
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void loadPage(1, controller.signal)
+    return () => controller.abort()
+  }, [loadPage])
+
+  function requestPage(nextPage: number) {
+    setLoading(true)
+    void loadPage(nextPage)
+  }
+
+  function refreshAfterCountChange(delta: number) {
+    setTotalCount((count) => (count === undefined ? undefined : count + delta))
+    // A mutation shifts the offsets for any pages that haven't been loaded yet.
+    if (hasMore || failedPage === 1) requestPage(1)
+  }
+
+  return {
+    comments,
+    setComments,
+    page,
+    hasMore,
+    totalCount,
+    loading,
+    failedPage,
+    requestPage,
+    refreshAfterCountChange,
+  }
+}

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { FoodListingCard } from '@/components/ui/FoodListingCard'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { StoreComments } from '@/features/store-comments/StoreComments'
 import { publicStorePath, publicStoreSlug } from '@/lib/publicStorePath'
 import { catalogueService } from '@/services/catalogueService'
 import { publicStoreService } from '@/services/publicStoreService'
@@ -298,6 +299,8 @@ export default function PublicStorePage() {
             <PickupCard store={store} />
           </aside>
         </div>
+
+        <StoreComments key={store.id} storeId={store.id} storeName={store.name} />
       </div>
     </StorePageFrame>
   )
