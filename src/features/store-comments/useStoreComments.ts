@@ -10,25 +10,27 @@ export function useStoreComments(storeId: string) {
   const [failedPage, setFailedPage] = useState<number | null>(null)
 
   const loadPage = useCallback(
-    async (nextPage: number, signal?: AbortSignal) => {
-      try {
-        const result = await storeCommentsService.list(storeId, nextPage, signal)
-        if (signal?.aborted) return
-        setComments((current) => {
-          if (nextPage === 1) return result.items
-          const ids = new Set(current.map(({ id }) => id))
-          return [...current, ...result.items.filter(({ id }) => !ids.has(id))]
+    (nextPage: number, signal?: AbortSignal) =>
+      storeCommentsService
+        .list(storeId, nextPage, signal)
+        .then((result) => {
+          if (signal?.aborted) return
+          setComments((current) => {
+            if (nextPage === 1) return result.items
+            const ids = new Set(current.map(({ id }) => id))
+            return [...current, ...result.items.filter(({ id }) => !ids.has(id))]
+          })
+          setPage(result.page)
+          setHasMore(result.has_more)
+          setTotalCount(result.total_count)
+          setFailedPage(null)
         })
-        setPage(result.page)
-        setHasMore(result.has_more)
-        setTotalCount(result.total_count)
-        setFailedPage(null)
-      } catch {
-        if (!signal?.aborted) setFailedPage(nextPage)
-      } finally {
-        if (!signal?.aborted) setLoading(false)
-      }
-    },
+        .catch(() => {
+          if (!signal?.aborted) setFailedPage(nextPage)
+        })
+        .finally(() => {
+          if (!signal?.aborted) setLoading(false)
+        }),
     [storeId],
   )
 
