@@ -15,6 +15,7 @@ import {
   type DiscoveryFilters,
 } from '@/features/discovery/filters'
 import { catalogueService, type CatalogueFilters } from '@/services/catalogueService'
+import { storeReviewsService } from '@/services/storeReviewsService'
 import type { DiscoveryOffer, DiscoverySection } from '@/types/discoveryTypes'
 
 function SearchAndFilters({
@@ -60,12 +61,14 @@ function OfferCarousel({
   title,
   offers,
   saved,
+  ratings,
   onSaveChange,
   id,
 }: {
   title: string
   offers: DiscoveryOffer[]
   saved: Record<string, boolean>
+  ratings: Partial<Record<string, number>>
   onSaveChange: (id: string, value: boolean) => void
   id: string
 }) {
@@ -94,6 +97,7 @@ function OfferCarousel({
             <FoodListingCard
               key={offer.id}
               {...offer}
+              averageRating={ratings[offer.storeId]}
               renderLink={(props) => (
                 <Link
                   to={`/products/${encodeURIComponent(offer.id)}`}
@@ -135,6 +139,7 @@ export default function HomePage() {
   const [draftFilters, setDraftFilters] = useState<DiscoveryFilters>(baseDiscoveryFilters)
   const [saved, setSaved] = useState<Record<string, boolean>>({})
   const [sections, setSections] = useState<DiscoverySection[]>([])
+  const [ratings, setRatings] = useState<Partial<Record<string, number>>>({})
   const [homeError, setHomeError] = useState('')
   const [favoriteError, setFavoriteError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -170,6 +175,27 @@ export default function HomePage() {
       active = false
     }
   }, [reloadKey])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const storeIds = new Set(
+      sections.flatMap(({ offers }) => offers.map(({ storeId }) => storeId)).filter(Boolean),
+    )
+
+    for (const storeId of storeIds) {
+      void storeReviewsService
+        .list(storeId, 1, controller.signal, 1)
+        .then(({ rating_avg, rating_count }) => {
+          if (controller.signal.aborted) return
+          setRatings((current) => ({
+            ...current,
+            [storeId]: rating_count > 0 ? rating_avg : undefined,
+          }))
+        })
+        .catch(() => undefined)
+    }
+    return () => controller.abort()
+  }, [sections])
 
   const filterDefaults = useMemo(
     () => ({
@@ -263,6 +289,7 @@ export default function HomePage() {
                     title={section.title}
                     offers={section.offers}
                     saved={saved}
+                    ratings={ratings}
                     onSaveChange={updateSaved}
                   />
                 ))
