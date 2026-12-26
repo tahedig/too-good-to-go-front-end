@@ -4,7 +4,7 @@ const baseURL = process.env.E2E_BASE_URL ?? 'http://tahedig.top'
 const chromiumExecutablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 
 export default defineConfig({
-  testDir: './tests',
+  testDir: './tests/e2e',
   testMatch: 'customer-reservation-checkout.e2e.spec.ts',
   fullyParallel: false,
   workers: 1,

@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "format": "prettier --write src",
     "typecheck": "tsc -b --noEmit",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:e2e:customer-reservation": "playwright test tests/e2e/customer-reservation-checkout.e2e.spec.ts"
   },
   "dependencies": {
     "@fontsource-variable/vazirmatn": "^5.3.0",
