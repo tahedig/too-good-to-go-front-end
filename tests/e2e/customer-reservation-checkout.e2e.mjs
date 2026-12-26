@@ -42,35 +42,83 @@ function previewBody(data, limit = 160) {
   return compact.length > limit ? `${compact.slice(0, limit)}…` : compact
 }
 
-/** Fails with an actionable message when something other than the Go API owns the port. */
+const HEALTH_CHECKS = [
+  'The E2E suites call the Go API directly, so the API has to own this address:',
+  '  1. What listens there:   sudo ss -ltnp | grep :{port}    (or: sudo lsof -i :{port})',
+  '  2. Containers there:     docker ps --filter publish={port}',
+  '  3. Start the backend:    docker compose up -d --build    (then: --profile seed run --rm seed)',
+  '  4. Re-check by hand:     curl -i {base}/health           must be 200 JSON',
+  '  5. API elsewhere?        E2E_API_BASE_URL=http://localhost:<port> npm run test:e2e:customer-checkout',
+  '',
+  'A failure on this step is an environment/port problem, not an application bug.',
+]
+
+function healthChecks(port) {
+  return HEALTH_CHECKS.map((line) => line.replaceAll('{port}', port).replaceAll('{base}', BASE_URL))
+}
+
+/**
+ * Fails with an actionable message when something other than the Go API answers on the port.
+ * Redirects are not followed so a TLS proxy is reported instead of the 404 behind it.
+ */
 async function assertBackendHealthy() {
-  const health = await request('/health')
-  if (health.status === 200) return
-
   const port = new URL(BASE_URL).port || (BASE_URL.startsWith('https') ? '443' : '80')
-  const contentType = health.headers.get('content-type') ?? 'unknown content type'
-  const looksLikeFrontend =
-    typeof health.data === 'string' && /<html|<!doctype|<div id=/i.test(health.data)
 
-  const lines = [
-    `Backend health check failed: GET ${BASE_URL}/health returned ${health.status}, expected 200.`,
-    `Response: ${previewBody(health.data)} (${contentType})`,
-  ]
-  if (looksLikeFrontend) {
-    lines.push('That response is an HTML page, so a web server answers here instead of the Go API.')
+  let response
+  try {
+    response = await fetch(`${BASE_URL}/health`, {
+      redirect: 'manual',
+      headers: { Accept: 'application/json' },
+    })
+  } catch (error) {
+    const cause = error?.cause?.code ?? error?.cause?.message ?? error?.message ?? 'unknown error'
+    assert.fail(
+      [
+        `Backend unreachable: GET ${BASE_URL}/health failed before any HTTP response (${cause}).`,
+        '',
+        'Nothing is accepting connections there, so the API is not running on this port:',
+        '  docker compose ps        # the "api" container must be running, not exited',
+        '  docker compose up -d     # db + migrate + redis + api (seed is a separate profile)',
+        ...healthChecks(port),
+      ].join('\n'),
+    )
   }
-  lines.push(
-    '',
-    'The E2E suites call the Go API directly, so it has to own this address:',
-    `  1. See what is listening:  ss -ltnp | grep :${port}    (or: lsof -i :${port})`,
-    '  2. See the containers:     docker ps',
-    '  3. Start the backend:      docker compose up -d --build   (backend repo, then seed)',
-    `  4. Re-check by hand:       curl -i ${BASE_URL}/health`,
-    '  5. API on another port?    E2E_API_BASE_URL=http://localhost:<port> npm run test:e2e:customer-checkout',
-    '',
-    'A 404 here usually means the port belongs to the frontend container/dev server, a bare nginx,',
-    'or the backend is not running yet — it is not an application bug.',
-  )
+
+  const contentType = response.headers.get('content-type') ?? 'unknown content type'
+
+  if (response.status === 200 && contentType.includes('json')) {
+    const body = await response.json().catch(() => null)
+    if (body && typeof body.status === 'string') return
+  }
+
+  const text = await response.text().catch(() => '')
+  const lines = [
+    `Backend health check failed: GET ${BASE_URL}/health returned ${response.status}, expected 200 with JSON.`,
+    `Response: ${previewBody(text)} (${contentType})`,
+  ]
+
+  if (response.status >= 300 && response.status < 400) {
+    const location = response.headers.get('location') ?? '(no Location header)'
+    lines.push(
+      '',
+      `This address is not the API: it redirects to ${location}.`,
+      'A proxy or TLS terminator sits in front of something else here.',
+      'Note: Node follows redirects by default, so a plain request (or the vendor suite) can report a',
+      '404 from the redirect target instead of the 301 you see with `curl -i`.',
+    )
+  } else if (/<html|<!doctype|<div id=/i.test(text)) {
+    lines.push(
+      '',
+      'That response is an HTML page, so a web server (frontend container, dev server, bare nginx)',
+      'answers here instead of the Go API.',
+    )
+  } else if (response.status === 503) {
+    lines.push('', 'The API is reachable but a dependency is unhealthy (see the response checks).')
+  } else if (response.status === 401 || response.status === 403) {
+    lines.push('', 'Something in front of the API is asking for its own credentials.')
+  }
+
+  lines.push('', ...healthChecks(port))
   assert.fail(lines.join('\n'))
 }
 

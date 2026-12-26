@@ -85,14 +85,22 @@ the status code.
 
 | Symptom on step 1 | Meaning |
 | --- | --- |
+| `301`/`308` with a `Location` such as `https://localhost:8443/...` | A proxy or TLS terminator owns the port, not the API. Free the port or point `E2E_API_BASE_URL` at the API |
 | `404` with an HTML body | A web server (frontend container, dev server, bare nginx) owns the port |
 | `404` with JSON `NOT_FOUND` | Another API version/route prefix is running there |
-| `ECONNREFUSED` | Nothing listens yet — start the backend |
-| `503` | The API is up but a dependency (`postgres`, `redis`) is unhealthy; check `GET /health` body |
+| `ECONNREFUSED` | Nothing listens — the API is not started. `docker compose --profile seed run --rm seed` starts `db`, `migrate` and `seed` only; run `docker compose up -d` for `api` |
+| `503` | The API is up but a dependency (`postgres`, `redis`) is unhealthy; check the `GET /health` body |
+
+The health check does not follow redirects, so the suite reports the `301` itself. A plain `fetch`
+(and the vendor suite, which only asserts the status) follows it and can end up reporting a `404`
+from the redirect target — `curl -i` is the quickest way to see the real first response.
 
 `docker compose up` in **this** repository publishes the frontend container on port `3000`
 (`compose.yaml`), and the staging Compose file can bind it to `127.0.0.1:8080`; stop that container
-before running the E2E suites, or point `E2E_API_BASE_URL` at the real API port.
+before running the E2E suites, or point `E2E_API_BASE_URL` at the real API port. If another proxy
+owns `8080` and you cannot stop it, publish the API on a free host port instead, e.g. change
+`"8080:8080"` to `"8090:8080"` in the backend `docker-compose.yml`, then run with
+`E2E_API_BASE_URL=http://localhost:8090`.
 
 ## Containers
 
