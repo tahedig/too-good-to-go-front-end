@@ -33,20 +33,9 @@ same frontend routes and supplies sample stores, a pending request, editing, and
 without sending requests to the backend. Set the flag to `false` or remove `.env.local` to test the
 real API again.
 
-Run the vendor store integration tests with:
-
-```sh
-node --test tests/vendor-stores.test.mjs
-node --test tests/vendor-store-preview.test.mjs
-```
-
-These tests mock HTTP responses and verify endpoint paths, authorization headers, response mapping,
-category loading, the create-request JSON payload, and the no-backend preview flow. They do not
-require a running backend or a browser.
-
 ## End-to-end API tests
 
-The E2E suites run against a real backend, so they are not part of `npm test`. They need:
+The E2E suites run against a real backend. They need:
 
 - the Go API reachable at `E2E_API_BASE_URL` (default `http://localhost:8080`, no `/api` prefix),
 - `OTP_EXPOSE_CODE=true` on that backend, so the tests can read the `debug_code` of the login OTP,
