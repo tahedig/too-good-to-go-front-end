@@ -11,6 +11,7 @@ import VendorDashboardPage from '@/pages/vendor/DashboardPage'
 import VendorProductsPage from '@/pages/vendor/ProductsPage'
 import VendorStoresPage from '@/pages/vendor/StoresPage'
 import VendorStoreProfilePage from '@/pages/vendor/StoreProfilePage'
+import VendorStoreCommentsPage from '@/pages/vendor/StoreCommentsPage'
 import AddStorePage from '@/pages/vendor/AddStorePage'
 import ProductEditorPage from '@/pages/vendor/ProductEditorPage'
 import ReservationsPages from '@/pages/vendor/ReservationsPages'
@@ -86,6 +87,10 @@ export const router = createBrowserRouter([
       { path: '/admin/login', element: <AdminLoginPage /> },
       { path: '/vendor/login', element: <VendorLoginPage /> },
     ],
+  },
+  {
+    path: '/vendor/stores/:id/comments',
+    element: <VendorStoreCommentsPage />,
   },
   {
     path: '/vendor',

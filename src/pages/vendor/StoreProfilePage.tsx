@@ -297,7 +297,7 @@ export default function StoreProfilePage() {
         </h1>
       </div>
 
-      <div className="mx-auto w-full max-w-[1084px]">
+      <div className="mx-auto flex w-full max-w-[1084px] flex-wrap items-center gap-3">
         <span
           className={`inline-flex h-8 min-w-30 items-center rounded-xl px-3 text-[12px] font-bold ${
             store.status === 'approved'
@@ -309,6 +309,14 @@ export default function StoreProfilePage() {
         >
           {store.statusLabel}
         </span>
+        {source === 'store' && store.status === 'approved' && (
+          <Link
+            to={`/vendor/stores/${encodeURIComponent(store.id)}/comments`}
+            className="text-label-md text-interactive underline underline-offset-4"
+          >
+            دیدگاه‌های مشتریان
+          </Link>
+        )}
       </div>
 
       {error && (
