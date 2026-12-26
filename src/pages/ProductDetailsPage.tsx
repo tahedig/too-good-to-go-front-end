@@ -3,6 +3,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, Check, Clock3, Heart, Info, MapPin, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { QuantityStepper } from '@/components/ui/QuantityStepper'
+import { StarRating } from '@/components/ui/StarRating'
+import { StoreReviews } from '@/features/store-reviews/StoreReviews'
+import { useStoreReviews } from '@/features/store-reviews/useStoreReviews'
 import type { ProductAvailabilityPreview } from '@/types/discoveryTypes'
 import { catalogueService } from '@/services/catalogueService'
 import type { CatalogueOfferDetailDto } from '@/types/catalogueTypes'
@@ -113,6 +116,7 @@ function mapUnavailablePreview(preview: ProductAvailabilityPreview): ProductDeta
 
 function ProductDetailsContent({ product }: { product: ProductDetailsData }) {
   const navigate = useNavigate()
+  const reviews = useStoreReviews(product.storeId)
   const [quantity, setQuantity] = useState(1)
   const [saved, setSaved] = useState(false)
   const [shareMessage, setShareMessage] = useState('')
@@ -202,6 +206,12 @@ function ProductDetailsContent({ product }: { product: ProductDetailsData }) {
               <p role="status" className="mb-3 text-body-md text-text-secondary">
                 {shareMessage}
               </p>
+            )}
+
+            {reviews.result && reviews.result.rating_count > 0 && (
+              <div className="mb-1 flex justify-end">
+                <StarRating value={reviews.result.rating_avg} />
+              </div>
             )}
 
             <h2 id="product-name" className="text-title-xl text-primary">
@@ -333,6 +343,8 @@ function ProductDetailsContent({ product }: { product: ProductDetailsData }) {
               {cancellationNotice}
             </div>
           </section>
+
+          {product.storeId && <StoreReviews feed={reviews} />}
         </div>
       </main>
     </div>

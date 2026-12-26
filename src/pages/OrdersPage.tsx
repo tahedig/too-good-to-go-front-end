@@ -6,6 +6,7 @@ import { CustomerHeader } from '@/components/customer/CustomerHeader'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Modal } from '@/components/ui/Modal'
+import { OrderReviewDialog } from '@/features/store-reviews/OrderReviewDialog'
 import { ApiError } from '@/lib/api/client'
 import { formatPrice } from '@/lib/format'
 import { orderService } from '@/services/orderService'
@@ -83,6 +84,7 @@ function OrderCard({
   order: OrderDto
   onViewDetails: (order: OrderDto) => void
 }) {
+  const [reviewOpen, setReviewOpen] = useState(false)
   const status = statusDetails[order.status]
   const StatusIcon = status.Icon
   const quantity = order.items.reduce((total, item) => total + item.quantity, 0)
@@ -135,6 +137,12 @@ function OrderCard({
           مشاهده جزئیات سفارش
         </Button>
       )}
+      {order.status === 'completed' && (
+        <Button variant="secondary" fullWidth className="mt-4" onClick={() => setReviewOpen(true)}>
+          امتیاز و نظر
+        </Button>
+      )}
+      {reviewOpen && <OrderReviewDialog order={order} onClose={() => setReviewOpen(false)} />}
     </article>
   )
 }

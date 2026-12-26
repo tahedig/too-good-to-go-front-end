@@ -7,6 +7,8 @@ import { FoodListingCard } from '@/components/ui/FoodListingCard'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { StoreComments } from '@/features/store-comments/StoreComments'
+import { StoreReviews } from '@/features/store-reviews/StoreReviews'
+import { useStoreReviews } from '@/features/store-reviews/useStoreReviews'
 import { publicStorePath, publicStoreSlug } from '@/lib/publicStorePath'
 import { catalogueService } from '@/services/catalogueService'
 import { publicStoreService } from '@/services/publicStoreService'
@@ -195,6 +197,7 @@ function StorePageFrame({ children }: { children: ReactNode }) {
 
 export default function PublicStorePage() {
   const { storeId = '', storeSlug } = useParams()
+  const reviews = useStoreReviews(storeId)
   const navigate = useNavigate()
   const [store, setStore] = useState<PublicStore>()
   const [loading, setLoading] = useState(true)
@@ -300,7 +303,10 @@ export default function PublicStorePage() {
           </aside>
         </div>
 
-        <StoreComments key={store.id} storeId={store.id} storeName={store.name} />
+        <div className="space-y-6 lg:max-w-[358px]">
+          <StoreReviews feed={reviews} />
+          <StoreComments key={store.id} storeId={store.id} storeName={store.name} />
+        </div>
       </div>
     </StorePageFrame>
   )

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Button } from './Button'
 import { Clock, Heart, WifiOff } from 'lucide-react'
 import { StatusBadge } from './StatusBadge'
+import { StarRating } from './StarRating'
 import type { ListingStatus } from './StatusBadge'
 import { formatDistanceKm, formatPrice } from '../../lib/format'
 import { sanitizeHref, sanitizeImageUrl } from '../../lib/sanitize'
@@ -26,6 +27,7 @@ export interface ReadyListingProps extends CommonProps {
   /** دسته، مثلاً «نانوایی» */
   category: string
   distanceKm?: number
+  averageRating?: number
   description: string
   /** قیمت فعلی (تومان) */
   price: number
@@ -89,6 +91,7 @@ function ReadyCard({
   merchantName,
   category,
   distanceKm,
+  averageRating,
   description,
   price,
   referenceValue,
@@ -190,7 +193,14 @@ function ReadyCard({
 
       <div className="flex min-h-67 flex-col gap-3 p-5">
         <div className="flex flex-col gap-1">
-          <Heading className="text-title-md text-text-primary">{title}</Heading>
+          {averageRating === undefined ? (
+            <Heading className="text-title-md text-text-primary">{title}</Heading>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <Heading className="min-w-0 text-title-md text-text-primary">{title}</Heading>
+              <StarRating value={averageRating} scoreFirst />
+            </div>
+          )}
           <p className="text-body-md text-text-secondary">{meta}</p>
         </div>
 
