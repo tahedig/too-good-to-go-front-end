@@ -15,6 +15,8 @@ export type AdminCommentReport = {
   review_note: string | null
   created_at: string
   reviewed_at?: string | null
+  delete_comment: boolean
+  comment_deleted: boolean
 }
 
 type CommentReportPage = {
@@ -38,10 +40,15 @@ export const adminCommentReportsApi = {
     return apiRequest<CommentReportPage>(`/admin/comment-reports?${query}`, { signal })
   },
 
-  review(id: string, status: Exclude<CommentReportStatus, 'pending'>, reviewNote: string) {
+  review(
+    id: string,
+    status: Exclude<CommentReportStatus, 'pending'>,
+    reviewNote: string,
+    deleteComment = false,
+  ) {
     return apiRequest<AdminCommentReport>(`/admin/comment-reports/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: JSON.stringify({ status, review_note: reviewNote }),
+      body: JSON.stringify({ status, review_note: reviewNote, delete_comment: deleteComment }),
     })
   },
 }

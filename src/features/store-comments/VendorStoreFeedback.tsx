@@ -4,7 +4,10 @@ import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { storeCommentsService, type StoreComment } from '@/services/storeCommentsService'
 import { StoreRatingSummary } from '@/features/store-reviews/StoreRatingSummary'
-import { adminCommentReportsApi } from '@/features/admin/api/adminCommentReportsApi'
+import {
+  adminCommentReportsApi,
+  type AdminCommentReport,
+} from '@/features/admin/api/adminCommentReportsApi'
 import { CommentCard } from './CommentCard'
 import { VendorReply } from './VendorReply'
 
@@ -25,19 +28,19 @@ async function loadComments(storeId: string, signal: AbortSignal, admin: boolean
   return [...new Map(comments.map((comment) => [comment.id, comment])).values()]
 }
 
-async function loadReportedIds(storeId: string, signal: AbortSignal, admin: boolean) {
-  const ids = new Set<string>()
+async function loadReports(storeId: string, signal: AbortSignal, admin: boolean) {
+  const reports: AdminCommentReport[] = []
   let page = 1
   let hasMore = true
   while (hasMore && !signal.aborted) {
     const result = await adminCommentReportsApi.listForStore(storeId, page, admin, signal)
     for (const report of result.items) {
-      if (report.store_id === storeId) ids.add(report.comment_id)
+      if (report.store_id === storeId) reports.push(report)
     }
     hasMore = result.has_more
     page += 1
   }
-  return ids
+  return [...new Map(reports.map((report) => [report.id, report])).values()]
 }
 
 function StoreCommentsPanel({
@@ -55,8 +58,10 @@ function StoreCommentsPanel({
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState('')
-  const [activeFilter, setActiveFilter] = useState<'all' | 'newest' | 'unanswered' | 'reported'>('all')
-  const [reportedIds, setReportedIds] = useState<Set<string>>()
+  const [activeFilter, setActiveFilter] = useState<'all' | 'newest' | 'unanswered' | 'reported'>(
+    'all',
+  )
+  const [reports, setReports] = useState<AdminCommentReport[]>()
   const [reportsFailed, setReportsFailed] = useState(false)
   const [reportAttempt, setReportAttempt] = useState(0)
 
@@ -74,9 +79,9 @@ function StoreCommentsPanel({
 
   useEffect(() => {
     const controller = new AbortController()
-    void loadReportedIds(storeId, controller.signal, admin)
-      .then((ids) => {
-        if (!controller.signal.aborted) setReportedIds(ids)
+    void loadReports(storeId, controller.signal, admin)
+      .then((result) => {
+        if (!controller.signal.aborted) setReports(result)
       })
       .catch(() => {
         if (!controller.signal.aborted) setReportsFailed(true)
@@ -85,6 +90,7 @@ function StoreCommentsPanel({
   }, [storeId, admin, reportAttempt])
 
   const search = query.trim().replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLocaleLowerCase('fa-IR')
+  const reportedIds = new Set(reports?.map((report) => report.comment_id))
   const visible = (comments ?? []).filter((comment) => {
     const text = `${comment.body} ${comment.author_display_name ?? ''} ${comment.reply?.body ?? ''}`
       .replace(/ي/g, 'ی')
@@ -96,6 +102,13 @@ function StoreCommentsPanel({
       (activeFilter !== 'reported' || reported) &&
       text.includes(search)
     )
+  })
+  const visibleReports = (reports ?? []).filter((report) => {
+    const text = `${report.comment_body} ${report.reason} ${report.review_note ?? ''}`
+      .replace(/ي/g, 'ی')
+      .replace(/ك/g, 'ک')
+      .toLocaleLowerCase('fa-IR')
+    return text.includes(search)
   })
 
   return (
@@ -142,7 +155,11 @@ function StoreCommentsPanel({
             variant="secondary"
             size="md"
             aria-pressed={activeFilter === 'reported'}
-            className={activeFilter === 'reported' ? 'bg-primary-subtle! text-primary! hover:bg-surface-sage!' : ''}
+            className={
+              activeFilter === 'reported'
+                ? 'bg-primary-subtle! text-primary! hover:bg-surface-sage!'
+                : ''
+            }
             onClick={() => setActiveFilter('reported')}
           >
             گزارش‌شده
@@ -177,14 +194,22 @@ function StoreCommentsPanel({
         {activeFilter === 'reported' && reportsFailed ? (
           <InlineAlert tone="error">
             <p>دریافت دیدگاه‌های گزارش‌شده ناموفق بود.</p>
-            <Button size="sm" variant="tertiary" onClick={() => {
-              setReportsFailed(false)
-              setReportedIds(undefined)
-              setReportAttempt((value) => value + 1)
-            }}>تلاش دوباره</Button>
+            <Button
+              size="sm"
+              variant="tertiary"
+              onClick={() => {
+                setReportsFailed(false)
+                setReports(undefined)
+                setReportAttempt((value) => value + 1)
+              }}
+            >
+              تلاش دوباره
+            </Button>
           </InlineAlert>
-        ) : activeFilter === 'reported' && !reportedIds ? (
-          <p role="status" className="text-xs text-text-secondary">در حال دریافت دیدگاه‌های گزارش‌شده…</p>
+        ) : activeFilter === 'reported' && !reports ? (
+          <p role="status" className="text-xs text-text-secondary">
+            در حال دریافت دیدگاه‌های گزارش‌شده…
+          </p>
         ) : failed ? (
           <InlineAlert tone="error">
             <p>دریافت نظرات ناموفق بود.</p>
@@ -203,7 +228,7 @@ function StoreCommentsPanel({
           <p role="status" className="text-xs text-text-secondary">
             در حال دریافت نظرات…
           </p>
-        ) : visible.length === 0 ? (
+        ) : visible.length === 0 && !(activeFilter === 'reported' && visibleReports.length) ? (
           <p role="status" className="py-4 text-sm text-text-secondary">
             دیدگاهی پیدا نشد.
           </p>
@@ -230,17 +255,65 @@ function StoreCommentsPanel({
                   storeName={storeName}
                   comment={comment}
                   loading={false}
-                  onChange={(patch) =>
+                  onChange={(patch) => {
                     setComments((current) =>
                       current?.map((item) =>
                         item.id === comment.id ? { ...item, ...patch } : item,
                       ),
                     )
-                  }
+                    if (patch.reported_by_viewer) setReportAttempt((value) => value + 1)
+                  }}
                 />
               ),
             )}
           </div>
+        )}
+        {activeFilter === 'reported' && visibleReports.length > 0 && !reportsFailed && (
+          <section
+            aria-label="سوابق گزارش‌های فروشگاه"
+            className="space-y-3 border-t border-border-default pt-4"
+          >
+            <h3 className="text-sm font-semibold">سوابق و نتیجهٔ گزارش‌ها</h3>
+            {visibleReports.map((report) => (
+              <article
+                key={report.id}
+                className="space-y-2 rounded-md bg-surface-secondary p-3 text-xs leading-5"
+              >
+                <p className="font-semibold">
+                  {report.status === 'pending'
+                    ? 'در انتظار بررسی'
+                    : report.status === 'rejected'
+                      ? 'گزارش رد شده است'
+                      : 'گزارش تأیید شده است'}
+                </p>
+                <p dir="auto" className="wrap-anywhere whitespace-pre-wrap text-right">
+                  متن گزارش‌شده · {report.comment_body}
+                </p>
+                <p>دلیل گزارش · {report.reason}</p>
+                {report.comment_deleted && <p className="text-error">دیدگاه حذف شده است.</p>}
+                {report.status !== 'pending' && (
+                  <p>
+                    اقدام مدیر ·{' '}
+                    {report.delete_comment
+                      ? 'حذف دیدگاه'
+                      : report.status === 'rejected'
+                        ? 'رد گزارش'
+                        : 'حفظ دیدگاه'}
+                  </p>
+                )}
+                {report.review_note && (
+                  <p className="wrap-anywhere whitespace-pre-wrap">
+                    یادداشت مدیر · {report.review_note}
+                  </p>
+                )}
+                {report.reviewed_at && (
+                  <p className="text-text-secondary">
+                    تاریخ بررسی · {new Date(report.reviewed_at).toLocaleString('fa-IR')}
+                  </p>
+                )}
+              </article>
+            ))}
+          </section>
         )}
       </div>
     </section>
