@@ -1,6 +1,5 @@
 import { apiRequest } from '@/lib/api/client'
 
-// Proposed moderation contract, pending the backend's admin endpoints.
 export type CommentReportStatus = 'pending' | 'reviewed' | 'rejected'
 
 export type AdminCommentReport = {
@@ -15,6 +14,7 @@ export type AdminCommentReport = {
   status: CommentReportStatus
   review_note: string | null
   created_at: string
+  reviewed_at?: string | null
 }
 
 type CommentReportPage = {
@@ -25,6 +25,13 @@ type CommentReportPage = {
 }
 
 export const adminCommentReportsApi = {
+  listForStore(storeId: string, page: number, admin: boolean, signal?: AbortSignal) {
+    const query = new URLSearchParams({ page: String(page), limit: '50' })
+    const path = admin
+      ? '/admin/comment-reports'
+      : `/vendor/stores/${encodeURIComponent(storeId)}/comment-reports`
+    return apiRequest<CommentReportPage>(`${path}?${query}`, { signal })
+  },
   list(status: 'all' | CommentReportStatus, page: number, signal?: AbortSignal) {
     const query = new URLSearchParams({ page: String(page), limit: '20' })
     if (status !== 'all') query.set('status', status)

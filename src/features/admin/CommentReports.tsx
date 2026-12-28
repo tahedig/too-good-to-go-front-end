@@ -29,17 +29,20 @@ function ReportReview({
   const [decision, setDecision] = useState<'reviewed' | 'rejected'>('reviewed')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [conflict, setConflict] = useState(false)
   const fieldId = useId()
+  const invalidNote = [...note.trim()].length > 2000 || note.includes('\0')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!note.trim() || saving) return
+    if (!note.trim() || invalidNote || saving || conflict) return
     setSaving(true)
     setError('')
     try {
       await adminCommentReportsApi.review(report.id, decision, note.trim())
       onSaved()
     } catch (failure) {
+      setConflict(failure instanceof ApiError && failure.status === 409)
       setError(
         failure instanceof ApiError && failure.status === 409
           ? 'این گزارش قبلاً بررسی شده است. فهرست را تازه‌سازی کنید.'
@@ -87,7 +90,9 @@ function ReportReview({
           className="min-h-24 rounded-md border border-border-default bg-background p-3 text-sm"
         />
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
-        <Button type="submit" disabled={!note.trim()} isLoading={saving}>
+        {invalidNote && <p className="text-xs text-error">یادداشت باید حداکثر ۲۰۰۰ نویسهٔ معتبر داشته باشد.</p>}
+        {conflict && <Button variant="secondary" onClick={onSaved}>تازه‌سازی فهرست</Button>}
+        <Button type="submit" disabled={!note.trim() || invalidNote || conflict} isLoading={saving}>
           ثبت نتیجه
         </Button>
       </form>

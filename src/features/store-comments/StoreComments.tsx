@@ -215,6 +215,7 @@ export function StoreComments({ storeId, storeName }: { storeId: string; storeNa
             canInteract={canInteract}
             busy={busy}
             onLikeChange={(result) => updateComment(comment.id, result)}
+            onReported={() => updateComment(comment.id, { reported_by_viewer: true })}
             beforeReport={
               owned &&
               !editing && (

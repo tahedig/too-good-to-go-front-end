@@ -23,6 +23,7 @@ export type StoreComment = StoreCommentLike & {
   created_at: string
   updated_at: string
   author_display_name: string | null
+  reported_by_viewer: boolean
   reply: StoreCommentReply | null
 }
 
@@ -44,6 +45,10 @@ function commentPath(storeId: string, commentId: string) {
 export const storeCommentsService = {
   list(storeId: string, page: number, signal?: AbortSignal) {
     return apiRequest<StoreCommentPage>(`${commentsPath(storeId)}?page=${page}`, { signal })
+  },
+
+  listForAdmin(storeId: string, page: number, signal?: AbortSignal) {
+    return apiRequest<StoreCommentPage>(`/admin${commentsPath(storeId)}?page=${page}`, { signal })
   },
 
   create(storeId: string, body: string) {

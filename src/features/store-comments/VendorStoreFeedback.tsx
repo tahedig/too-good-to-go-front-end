@@ -4,23 +4,40 @@ import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { storeCommentsService, type StoreComment } from '@/services/storeCommentsService'
 import { StoreRatingSummary } from '@/features/store-reviews/StoreRatingSummary'
+import { adminCommentReportsApi } from '@/features/admin/api/adminCommentReportsApi'
 import { CommentCard } from './CommentCard'
 import { VendorReply } from './VendorReply'
 
 const panelClass =
   'rounded-[16px] border border-[#E1DBD0] bg-surface p-4 dark:border-border-default'
 
-async function loadComments(storeId: string, signal: AbortSignal) {
+async function loadComments(storeId: string, signal: AbortSignal, admin: boolean) {
   const comments: StoreComment[] = []
+  const list = admin ? storeCommentsService.listForAdmin : storeCommentsService.list
   let page = 1
   let hasMore = true
   while (hasMore && !signal.aborted) {
-    const result = await storeCommentsService.list(storeId, page, signal)
+    const result = await list(storeId, page, signal)
     comments.push(...result.items)
     hasMore = result.has_more
     page += 1
   }
   return [...new Map(comments.map((comment) => [comment.id, comment])).values()]
+}
+
+async function loadReportedIds(storeId: string, signal: AbortSignal, admin: boolean) {
+  const ids = new Set<string>()
+  let page = 1
+  let hasMore = true
+  while (hasMore && !signal.aborted) {
+    const result = await adminCommentReportsApi.listForStore(storeId, page, admin, signal)
+    for (const report of result.items) {
+      if (report.store_id === storeId) ids.add(report.comment_id)
+    }
+    hasMore = result.has_more
+    page += 1
+  }
+  return ids
 }
 
 function StoreCommentsPanel({
@@ -38,11 +55,14 @@ function StoreCommentsPanel({
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState('')
-  const [activeFilter, setActiveFilter] = useState<'all' | 'newest' | 'unanswered'>('all')
+  const [activeFilter, setActiveFilter] = useState<'all' | 'newest' | 'unanswered' | 'reported'>('all')
+  const [reportedIds, setReportedIds] = useState<Set<string>>()
+  const [reportsFailed, setReportsFailed] = useState(false)
+  const [reportAttempt, setReportAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    void loadComments(storeId, controller.signal)
+    void loadComments(storeId, controller.signal, admin)
       .then((result) => {
         if (!controller.signal.aborted) setComments(result)
       })
@@ -50,7 +70,19 @@ function StoreCommentsPanel({
         if (!controller.signal.aborted) setFailed(true)
       })
     return () => controller.abort()
-  }, [storeId, attempt])
+  }, [storeId, attempt, admin])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void loadReportedIds(storeId, controller.signal, admin)
+      .then((ids) => {
+        if (!controller.signal.aborted) setReportedIds(ids)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setReportsFailed(true)
+      })
+    return () => controller.abort()
+  }, [storeId, admin, reportAttempt])
 
   const search = query.trim().replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLocaleLowerCase('fa-IR')
   const visible = (comments ?? []).filter((comment) => {
@@ -58,7 +90,12 @@ function StoreCommentsPanel({
       .replace(/ي/g, 'ی')
       .replace(/ك/g, 'ک')
       .toLocaleLowerCase('fa-IR')
-    return (activeFilter !== 'unanswered' || !comment.reply) && text.includes(search)
+    const reported = reportedIds?.has(comment.id) || comment.reported_by_viewer
+    return (
+      (activeFilter !== 'unanswered' || !comment.reply) &&
+      (activeFilter !== 'reported' || reported) &&
+      text.includes(search)
+    )
   })
 
   return (
@@ -104,8 +141,9 @@ function StoreCommentsPanel({
           <Button
             variant="secondary"
             size="md"
-            disabled
-            title="فیلتر گزارش‌شده به پشتیبانی سرور نیاز دارد"
+            aria-pressed={activeFilter === 'reported'}
+            className={activeFilter === 'reported' ? 'bg-primary-subtle! text-primary! hover:bg-surface-sage!' : ''}
+            onClick={() => setActiveFilter('reported')}
           >
             گزارش‌شده
           </Button>
@@ -136,7 +174,18 @@ function StoreCommentsPanel({
             بی‌پاسخ
           </Button>
         </div>
-        {failed ? (
+        {activeFilter === 'reported' && reportsFailed ? (
+          <InlineAlert tone="error">
+            <p>دریافت دیدگاه‌های گزارش‌شده ناموفق بود.</p>
+            <Button size="sm" variant="tertiary" onClick={() => {
+              setReportsFailed(false)
+              setReportedIds(undefined)
+              setReportAttempt((value) => value + 1)
+            }}>تلاش دوباره</Button>
+          </InlineAlert>
+        ) : activeFilter === 'reported' && !reportedIds ? (
+          <p role="status" className="text-xs text-text-secondary">در حال دریافت دیدگاه‌های گزارش‌شده…</p>
+        ) : failed ? (
           <InlineAlert tone="error">
             <p>دریافت نظرات ناموفق بود.</p>
             <Button
@@ -213,6 +262,7 @@ export function VendorStoreFeedback({
         storeId={storeId}
         storeName={admin ? storeName : undefined}
         percentages={admin}
+        admin={admin}
       />
       <StoreCommentsPanel storeId={storeId} storeName={storeName} admin={admin} />
     </div>

@@ -72,6 +72,7 @@ export function VendorReply({
       canInteract
       busy={loading || saving}
       onLikeChange={onChange}
+      onReported={() => onChange({ reported_by_viewer: true })}
       replyButton={
         <button
           type="button"

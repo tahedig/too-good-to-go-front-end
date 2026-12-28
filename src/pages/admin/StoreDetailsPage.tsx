@@ -457,11 +457,7 @@ export default function StoreDetailsPage() {
         </div>
       </div>
 
-      {store.status === 'approved' ? (
-        <VendorStoreFeedback key={store.id} storeId={store.id} storeName={store.name} admin />
-      ) : (
-        <InlineAlert>آمار امتیازات و دیدگاه‌های این فروشگاه در حال حاضر در دسترس نیست.</InlineAlert>
-      )}
+      <VendorStoreFeedback key={store.id} storeId={store.id} storeName={store.name} admin />
 
       <BackToListLink to="/admin/stores" label="بازگشت به فروشگاه‌ها" />
 

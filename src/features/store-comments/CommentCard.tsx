@@ -24,6 +24,7 @@ export function CommentCard({
   canInteract,
   busy,
   onLikeChange,
+  onReported,
   beforeReport,
   afterReport,
   bodyEditor,
@@ -39,6 +40,7 @@ export function CommentCard({
   canInteract: boolean
   busy: boolean
   onLikeChange: (result: StoreCommentLike) => void
+  onReported?: () => void
   beforeReport?: ReactNode
   afterReport?: ReactNode
   bodyEditor?: ReactNode
@@ -52,8 +54,9 @@ export function CommentCard({
   const [reportOpen, setReportOpen] = useState(false)
   const [reportMessage, setReportMessage] = useState('')
   const liked = comment.liked_by_viewer === true
+  const reported = comment.reported_by_viewer || Boolean(reportMessage)
   const likeLabel = liked ? 'لغو پسند دیدگاه' : 'پسندیدن دیدگاه'
-  const reportLabel = reportMessage ? 'دیدگاه گزارش شده است' : 'گزارش دیدگاه'
+  const reportLabel = reported ? 'دیدگاه گزارش شده است' : 'گزارش دیدگاه'
   const signInHint = 'برای انجام این کار با حساب مشتری یا فروشنده وارد شوید.'
 
   async function toggleLike() {
@@ -100,7 +103,7 @@ export function CommentCard({
           {beforeReport}
           <button
             type="button"
-            disabled={!canInteract || busy || Boolean(reportMessage)}
+            disabled={!canInteract || busy || reported}
             className={commentIconClass}
             aria-label={reportLabel}
             title={canInteract ? reportLabel : signInHint}
@@ -108,7 +111,7 @@ export function CommentCard({
           >
             <Flag
               className="size-[18px]"
-              fill={reportMessage ? 'currentColor' : 'none'}
+              fill={reported ? 'currentColor' : 'none'}
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -143,7 +146,7 @@ export function CommentCard({
           {embedded && !readOnly && (
             <button
               type="button"
-              disabled={!canInteract || busy || Boolean(reportMessage)}
+              disabled={!canInteract || busy || reported}
               className={commentIconClass}
               aria-label={reportLabel}
               title={canInteract ? reportLabel : signInHint}
@@ -151,7 +154,7 @@ export function CommentCard({
             >
               <Flag
                 className="size-[18px]"
-                fill={reportMessage ? 'currentColor' : 'none'}
+                fill={reported ? 'currentColor' : 'none'}
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
@@ -196,6 +199,7 @@ export function CommentCard({
           onReported={(message) => {
             setReportMessage(message)
             setReportOpen(false)
+            onReported?.()
           }}
         />
       )}

@@ -15,14 +15,15 @@ const distributionColors: Record<number, string> = {
   1: '#A33E32',
 }
 
-async function loadRatings(storeId: string, signal: AbortSignal) {
+async function loadRatings(storeId: string, signal: AbortSignal, admin: boolean) {
   const reviews: StoreReview[] = []
-  const first = await storeReviewsService.list(storeId, 1, signal, 50)
+  const list = admin ? storeReviewsService.listForAdmin : storeReviewsService.list
+  const first = await list(storeId, 1, signal, 50)
   reviews.push(...first.items)
   let page = 2
   let hasMore = first.has_more
   while (hasMore && !signal.aborted) {
-    const result = await storeReviewsService.list(storeId, page, signal, 50)
+    const result = await list(storeId, page, signal, 50)
     reviews.push(...result.items)
     hasMore = result.has_more
     page += 1
@@ -35,10 +36,12 @@ export function StoreRatingSummary({
   storeId,
   storeName,
   percentages = false,
+  admin = false,
 }: {
   storeId: string
   storeName?: string
   percentages?: boolean
+  admin?: boolean
 }) {
   const titleId = useId()
   const [ratings, setRatings] = useState<Awaited<ReturnType<typeof loadRatings>>>()
@@ -47,7 +50,7 @@ export function StoreRatingSummary({
 
   useEffect(() => {
     const controller = new AbortController()
-    void loadRatings(storeId, controller.signal)
+    void loadRatings(storeId, controller.signal, admin)
       .then((result) => {
         if (!controller.signal.aborted) setRatings(result)
       })
@@ -55,7 +58,7 @@ export function StoreRatingSummary({
         if (!controller.signal.aborted) setFailed(true)
       })
     return () => controller.abort()
-  }, [storeId, attempt])
+  }, [storeId, attempt, admin])
 
   return (
     <section aria-labelledby={titleId} className={`${panelClass} space-y-3`}>
