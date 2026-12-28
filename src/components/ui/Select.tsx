@@ -262,14 +262,14 @@ export function Select({
               onBlur={list.close}
               onKeyDown={list.handleKey}
             >
+              <span className="min-w-0 flex-1 truncate">
+                {options[list.selected]?.label ?? placeholder}
+              </span>
               <ChevronDown
                 className={`size-6 shrink-0 ${list.open ? 'rotate-180' : ''} ${blocked ? 'text-text-disabled' : 'text-primary'}`}
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
-              <span className="min-w-0 flex-1 truncate">
-                {options[list.selected]?.label ?? placeholder}
-              </span>
             </Button>
             {list.open && (
               <ul

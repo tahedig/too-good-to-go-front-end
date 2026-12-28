@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Modal } from '@/components/ui/Modal'
+import { Select } from '@/components/ui/Select'
 import { ApiError } from '@/lib/api/client'
 import {
   adminCommentReportsApi,
@@ -26,20 +27,27 @@ function ReportReview({
   onSaved: () => void
 }) {
   const [note, setNote] = useState('')
-  const [decision, setDecision] = useState<'reviewed' | 'rejected'>('reviewed')
+  const [decision, setDecision] = useState<'keep' | 'delete' | 'reject'>('keep')
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
   const fieldId = useId()
   const invalidNote = [...note.trim()].length > 2000 || note.includes('\0')
+  const deleting = decision === 'delete'
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!note.trim() || invalidNote || saving || conflict) return
+    if (!note.trim() || invalidNote || saving || conflict || (deleting && !confirmDelete)) return
     setSaving(true)
     setError('')
     try {
-      await adminCommentReportsApi.review(report.id, decision, note.trim())
+      await adminCommentReportsApi.review(
+        report.id,
+        decision === 'reject' ? 'rejected' : 'reviewed',
+        note.trim(),
+        deleting,
+      )
       onSaved()
     } catch (failure) {
       setConflict(failure instanceof ApiError && failure.status === 409)
@@ -64,19 +72,50 @@ function ReportReview({
       <p className="whitespace-pre-wrap text-sm leading-6">{report.comment_body}</p>
       <p className="text-sm text-text-secondary">دلیل گزارش · {report.reason}</p>
       <form className="flex flex-col gap-3" onSubmit={submit}>
-        <label htmlFor={`${fieldId}-decision`} className="text-sm font-semibold">
-          نتیجهٔ بررسی
-        </label>
-        <select
+        <Select
           id={`${fieldId}-decision`}
+          label="نتیجهٔ بررسی"
+          variant="filter"
           value={decision}
           disabled={saving}
-          onChange={(event) => setDecision(event.target.value as 'reviewed' | 'rejected')}
-          className="h-12 rounded-md border border-border-default bg-surface px-3"
-        >
-          <option value="reviewed">بررسی‌شده</option>
-          <option value="rejected">ردشده</option>
-        </select>
+          onValueChange={(value) => {
+            setDecision(value as 'keep' | 'delete' | 'reject')
+            setConfirmDelete(false)
+          }}
+          options={[
+            { value: 'keep', label: 'تأیید گزارش و حفظ دیدگاه' },
+            {
+              value: 'delete',
+              label: 'تأیید گزارش و حذف دیدگاه',
+              disabled: report.comment_deleted,
+            },
+            { value: 'reject', label: 'رد گزارش' },
+          ]}
+        />
+        <p className="text-xs leading-5 text-text-secondary">
+          نتیجه و یادداشت در سوابق گزارش و بخش گزارش‌های فروشگاه نمایش داده می‌شود.
+        </p>
+        {report.comment_deleted && (
+          <InlineAlert>
+            این دیدگاه قبلاً حذف شده است. می‌توانید بررسی گزارش را ثبت کنید.
+          </InlineAlert>
+        )}
+        {deleting && (
+          <div className="space-y-2 rounded-md bg-error-subtle p-3 text-sm leading-6">
+            <p>دیدگاه، پسندها و پاسخ فروشگاه حذف می‌شوند. متن اصلی و سوابق گزارش حفظ می‌شوند.</p>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 accent-error"
+                checked={confirmDelete}
+                disabled={saving}
+                onChange={(event) => setConfirmDelete(event.target.checked)}
+                required
+              />
+              حذف دائمی دیدگاه را تأیید می‌کنم.
+            </label>
+          </div>
+        )}
         <label htmlFor={`${fieldId}-note`} className="text-sm font-semibold">
           یادداشت بررسی
         </label>
@@ -90,10 +129,21 @@ function ReportReview({
           className="min-h-24 rounded-md border border-border-default bg-background p-3 text-sm"
         />
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
-        {invalidNote && <p className="text-xs text-error">یادداشت باید حداکثر ۲۰۰۰ نویسهٔ معتبر داشته باشد.</p>}
-        {conflict && <Button variant="secondary" onClick={onSaved}>تازه‌سازی فهرست</Button>}
-        <Button type="submit" disabled={!note.trim() || invalidNote || conflict} isLoading={saving}>
-          ثبت نتیجه
+        {invalidNote && (
+          <p className="text-xs text-error">یادداشت باید حداکثر ۲۰۰۰ نویسهٔ معتبر داشته باشد.</p>
+        )}
+        {conflict && (
+          <Button variant="secondary" onClick={onSaved}>
+            تازه‌سازی فهرست
+          </Button>
+        )}
+        <Button
+          type="submit"
+          variant={deleting ? 'destructive' : 'primary'}
+          disabled={!note.trim() || invalidNote || conflict || (deleting && !confirmDelete)}
+          isLoading={saving}
+        >
+          {deleting ? 'حذف دیدگاه و ثبت نتیجه' : 'ثبت نتیجه'}
         </Button>
       </form>
     </Modal>
@@ -230,9 +280,24 @@ export function CommentReports() {
               {report.comment_body}
             </p>
             <p className="text-xs leading-5 text-text-secondary">دلیل گزارش · {report.reason}</p>
+            {report.status !== 'pending' && (
+              <p className="text-xs font-medium">
+                {report.delete_comment
+                  ? 'اقدام مدیر · حذف دیدگاه'
+                  : report.status === 'rejected'
+                    ? 'اقدام مدیر · رد گزارش'
+                    : 'اقدام مدیر · تأیید گزارش و حفظ دیدگاه'}
+              </p>
+            )}
+            {report.comment_deleted && <p className="text-xs text-error">دیدگاه حذف شده است.</p>}
             {report.review_note && (
               <p className="text-xs leading-5 text-text-secondary">
                 نتیجهٔ بررسی · {report.review_note}
+              </p>
+            )}
+            {report.reviewed_at && (
+              <p className="text-xs text-text-secondary">
+                تاریخ بررسی · {new Date(report.reviewed_at).toLocaleString('fa-IR')}
               </p>
             )}
             {report.status === 'pending' && (
