@@ -30,6 +30,7 @@ export function CommentCard({
   replyButton,
   replyEditor,
   embedded = false,
+  readOnly = false,
 }: {
   comment: StoreComment
   storeId: string
@@ -44,6 +45,7 @@ export function CommentCard({
   replyButton?: ReactNode
   replyEditor?: ReactNode
   embedded?: boolean
+  readOnly?: boolean
 }) {
   const [liking, setLiking] = useState(false)
   const [likeError, setLikeError] = useState('')
@@ -94,7 +96,7 @@ export function CommentCard({
             </time>
           </div>
         </div>
-        <div className={`flex shrink-0 gap-1 ${embedded ? 'hidden' : ''}`}>
+        <div className={`flex shrink-0 gap-1 ${embedded || readOnly ? 'hidden' : ''}`}>
           {beforeReport}
           <button
             type="button"
@@ -138,7 +140,7 @@ export function CommentCard({
       >
         <div className="flex items-center gap-2">
           {replyButton}
-          {embedded && (
+          {embedded && !readOnly && (
             <button
               type="button"
               disabled={!canInteract || busy || Boolean(reportMessage)}
@@ -147,7 +149,12 @@ export function CommentCard({
               title={canInteract ? reportLabel : signInHint}
               onClick={() => setReportOpen(true)}
             >
-              <Flag className="size-[18px]" fill={reportMessage ? 'currentColor' : 'none'} strokeWidth={1.75} aria-hidden="true" />
+              <Flag
+                className="size-[18px]"
+                fill={reportMessage ? 'currentColor' : 'none'}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </button>
           )}
         </div>
@@ -158,7 +165,7 @@ export function CommentCard({
           aria-label={`${likeLabel}، ${comment.like_count?.toLocaleString('fa-IR') ?? '—'} پسند`}
           aria-pressed={liked}
           aria-busy={liking || undefined}
-          title={canInteract ? likeLabel : signInHint}
+          title={readOnly ? 'تعداد پسندها' : canInteract ? likeLabel : signInHint}
           onClick={() => void toggleLike()}
         >
           <Heart
@@ -170,7 +177,11 @@ export function CommentCard({
           <span>{comment.like_count?.toLocaleString('fa-IR') ?? '—'}</span>
         </button>
       </footer>
-      {likeError && <p role="alert" className="text-xs text-error">{likeError}</p>}
+      {likeError && (
+        <p role="alert" className="text-xs text-error">
+          {likeError}
+        </p>
+      )}
       {reportMessage && (
         <p role="status" className={`text-xs ${commentMutedClass}`}>
           {reportMessage}

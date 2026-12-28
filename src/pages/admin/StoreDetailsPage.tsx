@@ -21,6 +21,7 @@ import { BackToListLink, StateCard } from '@/features/vendor-approval/components
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
 import { toPersianDigits } from '@/lib/digits'
 import { formatNumber } from '@/lib/format'
+import { VendorStoreFeedback } from '@/features/store-comments/VendorStoreFeedback'
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -455,6 +456,12 @@ export default function StoreDetailsPage() {
           </section>
         </div>
       </div>
+
+      {store.status === 'approved' ? (
+        <VendorStoreFeedback key={store.id} storeId={store.id} storeName={store.name} admin />
+      ) : (
+        <InlineAlert>آمار امتیازات و دیدگاه‌های این فروشگاه در حال حاضر در دسترس نیست.</InlineAlert>
+      )}
 
       <BackToListLink to="/admin/stores" label="بازگشت به فروشگاه‌ها" />
 

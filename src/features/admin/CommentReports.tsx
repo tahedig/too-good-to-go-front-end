@@ -1,0 +1,266 @@
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/Button'
+import { InlineAlert } from '@/components/ui/InlineAlert'
+import { Modal } from '@/components/ui/Modal'
+import { ApiError } from '@/lib/api/client'
+import {
+  adminCommentReportsApi,
+  type AdminCommentReport,
+  type CommentReportStatus,
+} from './api/adminCommentReportsApi'
+
+const statuses = {
+  pending: { label: 'در انتظار بررسی', className: 'bg-warning-subtle text-warning' },
+  reviewed: { label: 'بررسی‌شده', className: 'bg-surface-sage text-success' },
+  rejected: { label: 'ردشده', className: 'bg-error-subtle text-error' },
+}
+
+function ReportReview({
+  report,
+  onClose,
+  onSaved,
+}: {
+  report: AdminCommentReport
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const [note, setNote] = useState('')
+  const [decision, setDecision] = useState<'reviewed' | 'rejected'>('reviewed')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const fieldId = useId()
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!note.trim() || saving) return
+    setSaving(true)
+    setError('')
+    try {
+      await adminCommentReportsApi.review(report.id, decision, note.trim())
+      onSaved()
+    } catch (failure) {
+      setError(
+        failure instanceof ApiError && failure.status === 409
+          ? 'این گزارش قبلاً بررسی شده است. فهرست را تازه‌سازی کنید.'
+          : 'ثبت نتیجهٔ بررسی ناموفق بود. دوباره تلاش کنید.',
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      preventClose={saving}
+      title="بررسی گزارش"
+      description={report.store_name}
+    >
+      <p className="whitespace-pre-wrap text-sm leading-6">{report.comment_body}</p>
+      <p className="text-sm text-text-secondary">دلیل گزارش · {report.reason}</p>
+      <form className="flex flex-col gap-3" onSubmit={submit}>
+        <label htmlFor={`${fieldId}-decision`} className="text-sm font-semibold">
+          نتیجهٔ بررسی
+        </label>
+        <select
+          id={`${fieldId}-decision`}
+          value={decision}
+          disabled={saving}
+          onChange={(event) => setDecision(event.target.value as 'reviewed' | 'rejected')}
+          className="h-12 rounded-md border border-border-default bg-surface px-3"
+        >
+          <option value="reviewed">بررسی‌شده</option>
+          <option value="rejected">ردشده</option>
+        </select>
+        <label htmlFor={`${fieldId}-note`} className="text-sm font-semibold">
+          یادداشت بررسی
+        </label>
+        <textarea
+          id={`${fieldId}-note`}
+          required
+          maxLength={2000}
+          readOnly={saving}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          className="min-h-24 rounded-md border border-border-default bg-background p-3 text-sm"
+        />
+        {error && <InlineAlert tone="error">{error}</InlineAlert>}
+        <Button type="submit" disabled={!note.trim()} isLoading={saving}>
+          ثبت نتیجه
+        </Button>
+      </form>
+    </Modal>
+  )
+}
+
+export function CommentReports() {
+  const titleId = useId()
+  const [filter, setFilter] = useState<'all' | CommentReportStatus>('all')
+  const [page, setPage] = useState(1)
+  const [attempt, setAttempt] = useState(0)
+  const [feed, setFeed] = useState<{
+    filter: string
+    page: number
+    attempt: number
+    items: AdminCommentReport[]
+    hasMore: boolean
+    error?: string
+    unavailable?: boolean
+  }>()
+  const [selected, setSelected] = useState<AdminCommentReport | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void adminCommentReportsApi
+      .list(filter, page, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return
+        setFeed({ filter, page, attempt, items: result.items, hasMore: result.has_more })
+      })
+      .catch((failure: unknown) => {
+        if (controller.signal.aborted) return
+        const unavailable =
+          failure instanceof ApiError && (failure.status === 404 || failure.status === 501)
+        setFeed({
+          filter,
+          page,
+          attempt,
+          items: [],
+          hasMore: false,
+          unavailable,
+          error: unavailable ? undefined : 'دریافت گزارش‌ها ناموفق بود.',
+        })
+      })
+    return () => controller.abort()
+  }, [filter, page, attempt])
+
+  const current =
+    feed?.filter === filter && feed.page === page && feed.attempt === attempt ? feed : undefined
+  const filters = [
+    { value: 'all', label: 'همه' },
+    ...Object.entries(statuses).map(([value, meta]) => ({ value, label: meta.label })),
+  ] as const
+
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="space-y-3 rounded-[16px] border border-[#E1DBD0] bg-surface p-4 dark:border-border-default"
+    >
+      <h2 id={titleId} className="text-base font-semibold">
+        مدیریت دیدگاه‌ها و گزارشات
+      </h2>
+      <p className="text-xs leading-5 text-text-secondary">
+        گزارش‌های دیدگاه‌های تمام فروشگاه‌ها را بررسی کنید.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {filters.map(({ value, label }) => (
+          <Button
+            key={value}
+            size="sm"
+            variant="secondary"
+            aria-pressed={filter === value}
+            className={
+              filter === value ? 'bg-primary-subtle! text-primary! hover:bg-surface-sage!' : ''
+            }
+            onClick={() => {
+              setFilter(value as 'all' | CommentReportStatus)
+              setPage(1)
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {!current ? (
+        <p role="status" className="text-sm text-text-secondary">
+          در حال دریافت گزارش‌ها…
+        </p>
+      ) : current.unavailable ? (
+        <p
+          role="status"
+          className="rounded-md bg-surface-secondary p-4 text-sm leading-6 text-text-secondary"
+        >
+          مدیریت گزارش‌های دیدگاه‌ها هنوز در دسترس نیست.
+        </p>
+      ) : current.error ? (
+        <InlineAlert tone="error">
+          <p>{current.error}</p>
+          <Button variant="tertiary" size="sm" onClick={() => setAttempt((value) => value + 1)}>
+            تلاش دوباره
+          </Button>
+        </InlineAlert>
+      ) : current.items.length === 0 ? (
+        <p className="py-4 text-sm text-text-secondary">گزارشی با این وضعیت پیدا نشد.</p>
+      ) : (
+        current.items.map((report) => (
+          <article
+            key={report.id}
+            className="space-y-2 rounded-[10px] border border-[#E1DBD0] bg-[#EEE8DD] p-3 text-sm dark:border-border-default dark:bg-surface-secondary"
+          >
+            <header className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">گزارش {report.id}</h3>
+              <span
+                className={`rounded-full px-2 py-1 text-xs ${statuses[report.status].className}`}
+              >
+                {statuses[report.status].label}
+              </span>
+            </header>
+            <p className="text-xs text-text-secondary">
+              نویسنده · {report.comment_author_display_name || 'مشتری'} ·{' '}
+              {new Date(report.created_at).toLocaleDateString('fa-IR')}
+            </p>
+            <p className="text-xs text-text-secondary">
+              گزارش‌دهنده · {report.reporter_display_name || 'کاربر'}
+            </p>
+            <Link
+              className="text-xs underline underline-offset-4"
+              to={`/admin/stores/${encodeURIComponent(report.store_id)}`}
+            >
+              فروشگاه · {report.store_name}
+            </Link>
+            <p dir="auto" className="wrap-anywhere whitespace-pre-wrap text-right leading-6">
+              {report.comment_body}
+            </p>
+            <p className="text-xs leading-5 text-text-secondary">دلیل گزارش · {report.reason}</p>
+            {report.review_note && (
+              <p className="text-xs leading-5 text-text-secondary">
+                نتیجهٔ بررسی · {report.review_note}
+              </p>
+            )}
+            {report.status === 'pending' && (
+              <Button variant="secondary" size="sm" onClick={() => setSelected(report)}>
+                بررسی گزارش
+              </Button>
+            )}
+          </article>
+        ))
+      )}
+      {current && !current.error && !current.unavailable && (
+        <div className="flex justify-between gap-2">
+          {page > 1 && (
+            <Button size="sm" variant="tertiary" onClick={() => setPage((value) => value - 1)}>
+              صفحهٔ قبل
+            </Button>
+          )}
+          {current.hasMore && (
+            <Button size="sm" variant="tertiary" onClick={() => setPage((value) => value + 1)}>
+              صفحهٔ بعد
+            </Button>
+          )}
+        </div>
+      )}
+      {selected && (
+        <ReportReview
+          report={selected}
+          onClose={() => setSelected(null)}
+          onSaved={() => {
+            setSelected(null)
+            setAttempt((value) => value + 1)
+          }}
+        />
+      )}
+    </section>
+  )
+}

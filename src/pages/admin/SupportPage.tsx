@@ -16,6 +16,7 @@ import { describeError, type DescribedError } from '@/features/vendor-approval/e
 import { StateCard } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
 import { formatNumber } from '@/lib/format'
+import { CommentReports } from '@/features/admin/CommentReports'
 
 const STATUS_META: Record<SupportTicketStatus, { label: string; className: string }> = {
   open: { label: 'باز', className: 'bg-error-subtle text-error' },
@@ -246,6 +247,8 @@ export default function AdminSupportPage() {
           ))}
         </div>
       )}
+
+      <CommentReports />
 
       <Modal
         open={Boolean(selected)}
