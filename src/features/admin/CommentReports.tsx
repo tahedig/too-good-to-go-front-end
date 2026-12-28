@@ -145,8 +145,9 @@ export function CommentReports() {
 
   return (
     <section
+      id="comment-reports"
       aria-labelledby={titleId}
-      className="space-y-3 rounded-[16px] border border-[#E1DBD0] bg-surface p-4 dark:border-border-default"
+      className="scroll-mt-20 space-y-3 rounded-[16px] border border-[#E1DBD0] bg-surface p-4 dark:border-border-default"
     >
       <h2 id={titleId} className="text-base font-semibold">
         مدیریت دیدگاه‌ها و گزارشات

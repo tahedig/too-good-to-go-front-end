@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { Select } from '@/components/ui/Select'
+import { AccountPreferences } from '@/features/theme/AccountPreferences'
 import { vendorAuthApi } from '@/features/auth/api/vendorAuthApi'
 import { ApiError } from '@/lib/api/client'
 import { toPersianDigits } from '@/lib/digits'
@@ -21,6 +23,39 @@ type AccountState =
       role: string
       stores: VendorStore[]
     }
+
+function VendorFeedbackShortcut({ stores }: { stores: VendorStore[] }) {
+  const [selectedId, setSelectedId] = useState('')
+  const approvedStores = stores.filter((store) => store.status === 'approved')
+  const selectedStore = approvedStores.find((store) => store.id === selectedId) ?? approvedStores[0]
+
+  return (
+    <div className="space-y-3">
+      {approvedStores.length > 1 && (
+        <Select
+          label="فروشگاه"
+          value={selectedStore?.id ?? ''}
+          onChange={(event) => setSelectedId(event.target.value)}
+          options={approvedStores.map((store) => ({ value: store.id, label: store.name }))}
+        />
+      )}
+      {selectedStore ? (
+        <ButtonLink
+          to={`/vendor/stores/${encodeURIComponent(selectedStore.id)}#store-feedback`}
+          variant="secondary"
+          fullWidth
+          size="md"
+        >
+          دیدگاه‌ها و امتیازهای فروشگاه
+        </ButtonLink>
+      ) : (
+        <p className="text-sm leading-6 text-text-secondary">
+          دیدگاه‌ها و امتیازها پس از تأیید فروشگاه در دسترس خواهند بود.
+        </p>
+      )}
+    </div>
+  )
+}
 
 export default function VendorAccountPage() {
   const navigate = useNavigate()
@@ -233,6 +268,18 @@ export default function VendorAccountPage() {
               مدیریت فروشگاه‌ها
             </ButtonLink>
           </aside>
+          <div className="space-y-4 lg:col-start-2">
+            <section
+              aria-labelledby="vendor-preferences-title"
+              className="rounded-lg border border-border-default bg-surface p-6"
+            >
+              <h2 id="vendor-preferences-title" className="mb-3 text-title-md text-text-primary">
+                تنظیمات
+              </h2>
+              <AccountPreferences role="vendor" />
+            </section>
+            <VendorFeedbackShortcut stores={state.stores} />
+          </div>
         </div>
       )}
     </div>

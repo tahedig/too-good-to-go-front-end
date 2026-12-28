@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, ImagePlus, MapPin, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
@@ -170,6 +170,7 @@ return (
 
 export default function StoreProfilePage() {
   const params = useParams()
+  const { hash } = useLocation()
   const id = params.id ?? ''
   const navigate = useNavigate()
   const uploadId = useId()
@@ -187,6 +188,14 @@ export default function StoreProfilePage() {
   const [selectingLocation, setSelectingLocation] = useState(false)
   const [categories, setCategories] = useState<StoreCategoryOption[]>(DEFAULT_STORE_CATEGORIES)
   const loading = !profile || profile.id !== id
+
+  useEffect(() => {
+    if (hash !== '#store-feedback' || !profile?.store) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById('store-feedback')?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [hash, profile?.store])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -528,7 +537,7 @@ export default function StoreProfilePage() {
       )}
     </form>
     {source === 'store' && store.status === 'approved' && (
-      <div dir="rtl" className="px-4 pb-8 lg:px-12 lg:pb-12">
+      <div id="store-feedback" dir="rtl" className="scroll-mt-20 px-4 pb-8 lg:px-12 lg:pb-12">
         <VendorStoreFeedback key={store.id} storeId={store.id} storeName={store.name} />
       </div>
     )}

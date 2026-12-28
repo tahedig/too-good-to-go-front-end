@@ -41,6 +41,14 @@ export default function AdminSupportPage() {
   const [banner, setBanner] = useState<{ tone: 'success' | 'error'; message: string } | null>(null)
 
   useEffect(() => {
+    if (location.hash !== '#comment-reports' || loading) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById('comment-reports')?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [location.hash, loading])
+
+  useEffect(() => {
     const previousTitle = document.title
     document.title = 'پشتیبانی | ته‌دیگ'
     return () => {

@@ -13,6 +13,7 @@ import { describeError, type DescribedError } from '@/features/vendor-approval/e
 import { StateCard } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
 import { toPersianDigits } from '@/lib/digits'
+import { AccountPreferences } from '@/features/theme/AccountPreferences'
 
 type SettingsTab = 'account' | 'activity'
 
@@ -130,7 +131,9 @@ export default function AdminSettingsPage() {
           aria-selected={tab === 'account'}
           onClick={() => setTab('account')}
           className={`h-10 rounded-md text-label-md font-semibold transition-colors ${
-            tab === 'account' ? 'bg-surface-sage text-primary' : 'text-text-secondary hover:bg-surface-secondary'
+            tab === 'account'
+              ? 'bg-surface-sage text-primary'
+              : 'text-text-secondary hover:bg-surface-secondary'
           }`}
         >
           حساب مدیر
@@ -141,7 +144,9 @@ export default function AdminSettingsPage() {
           aria-selected={tab === 'activity'}
           onClick={() => setTab('activity')}
           className={`h-10 rounded-md text-label-md font-semibold transition-colors ${
-            tab === 'activity' ? 'bg-surface-sage text-primary' : 'text-text-secondary hover:bg-surface-secondary'
+            tab === 'activity'
+              ? 'bg-surface-sage text-primary'
+              : 'text-text-secondary hover:bg-surface-secondary'
           }`}
         >
           فعالیت مدیریت
@@ -154,6 +159,7 @@ export default function AdminSettingsPage() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
           <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-5">
             <h2 className="text-title-md text-primary">اطلاعات حساب مدیر</h2>
+            <Input label="نام مدیر" placeholder="نام مدیر در دسترس نیست" value="" disabled />
             <dl className="flex flex-col gap-3">
               <div className="flex justify-between gap-4">
                 <dt className="text-caption text-text-secondary">نقش</dt>
@@ -172,6 +178,22 @@ export default function AdminSettingsPage() {
                 </dd>
               </div>
             </dl>
+            <Button disabled fullWidth>
+              ذخیرهٔ مشخصات حساب
+            </Button>
+            <p className="text-xs leading-5 text-text-secondary">
+              ویرایش مشخصات حساب به‌زودی در دسترس خواهد بود.
+            </p>
+            <div className="space-y-3 border-t border-border-default pt-4">
+              <h3 className="text-title-sm text-text-primary">ظاهر برنامه</h3>
+              <AccountPreferences role="admin" />
+            </div>
+            <Link
+              to="/admin/support#comment-reports"
+              className={linkButtonClass('outline', 'w-full')}
+            >
+              مدیریت دیدگاه‌ها و گزارش‌ها
+            </Link>
             <Button
               variant="destructive"
               fullWidth
