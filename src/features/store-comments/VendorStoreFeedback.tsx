@@ -113,7 +113,7 @@ function VendorComments({ storeId, storeName }: { storeId: string; storeName: st
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState('')
-  const [unanswered, setUnanswered] = useState(false)
+  const [activeFilter, setActiveFilter] = useState<'all' | 'newest' | 'unanswered'>('all')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -129,7 +129,7 @@ function VendorComments({ storeId, storeName }: { storeId: string; storeName: st
   const visible = (comments ?? []).filter((comment) => {
     const text = `${comment.body} ${comment.author_display_name ?? ''} ${comment.reply?.body ?? ''}`
       .replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLocaleLowerCase('fa-IR')
-    return (!unanswered || !comment.reply) && text.includes(search)
+    return (activeFilter !== 'unanswered' || !comment.reply) && text.includes(search)
   })
 
   return (
@@ -150,10 +150,31 @@ function VendorComments({ storeId, storeName }: { storeId: string; storeName: st
           />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" size="md" aria-pressed={!unanswered} onClick={() => setUnanswered(false)}>همه</Button>
+          <Button
+            variant={activeFilter === 'all' ? 'primary' : 'secondary'}
+            size="md"
+            aria-pressed={activeFilter === 'all'}
+            onClick={() => setActiveFilter('all')}
+          >
+            همه
+          </Button>
           <Button variant="secondary" size="md" disabled title="فیلتر گزارش‌شده به پشتیبانی سرور نیاز دارد">گزارش‌شده</Button>
-          <Button variant="secondary" size="md" aria-pressed={!unanswered} onClick={() => setUnanswered(false)}>جدیدترین</Button>
-          <Button variant="secondary" size="md" aria-pressed={unanswered} onClick={() => setUnanswered((value) => !value)}>بی‌پاسخ</Button>
+          <Button
+            variant={activeFilter === 'newest' ? 'primary' : 'secondary'}
+            size="md"
+            aria-pressed={activeFilter === 'newest'}
+            onClick={() => setActiveFilter('newest')}
+          >
+            جدیدترین
+          </Button>
+          <Button
+            variant={activeFilter === 'unanswered' ? 'primary' : 'secondary'}
+            size="md"
+            aria-pressed={activeFilter === 'unanswered'}
+            onClick={() => setActiveFilter('unanswered')}
+          >
+            بی‌پاسخ
+          </Button>
         </div>
         {failed ? (
           <InlineAlert tone="error">
