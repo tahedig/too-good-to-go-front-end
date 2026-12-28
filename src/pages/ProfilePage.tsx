@@ -8,7 +8,7 @@ import { formatNumber } from '@/lib/format'
 import { profileApi } from '@/features/profile/api/profileApi'
 import { CustomerProfileShell } from '@/features/profile/components/CustomerProfileShell'
 import { ProfileLoading } from '@/features/profile/components/ProfileLoading'
-import { setTheme, useTheme } from '@/features/theme/theme'
+import { AccountPreferences } from '@/features/theme/AccountPreferences'
 import { logoutService } from '@/services/authService'
 import { catalogueService } from '@/services/catalogueService'
 import { orderService } from '@/services/orderService'
@@ -42,49 +42,7 @@ function SettingRow({ to, label, detail }: { to?: string; label: string; detail?
   )
 }
 
-function Toggle({
-  label,
-  defaultChecked = false,
-  checked,
-  onChange,
-  id,
-}: {
-  label: string
-  defaultChecked?: boolean
-  checked?: boolean
-  onChange?: (checked: boolean) => void
-  id?: string
-}) {
-  const [internalChecked, setInternalChecked] = useState(defaultChecked)
-  const isChecked = checked ?? internalChecked
-
-  return (
-    <label className="flex min-h-12 cursor-pointer items-center justify-between gap-4">
-      <span className="text-body-md text-primary">{label}</span>
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        aria-label={label}
-        aria-checked={isChecked}
-        checked={isChecked}
-        onChange={(event) => {
-          const next = event.target.checked
-          if (checked === undefined) setInternalChecked(next)
-          onChange?.(next)
-        }}
-        className="peer sr-only"
-      />
-      <span
-        aria-hidden="true"
-        className="relative h-7 w-12 shrink-0 rounded-full border border-border-input bg-surface-secondary transition-colors after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-primary after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-5 peer-checked:after:bg-surface peer-focus-visible:outline-3 peer-focus-visible:outline-focus peer-focus-visible:outline-offset-2 motion-reduce:transition-none motion-reduce:after:transition-none"
-      />
-    </label>
-  )
-}
-
 export default function ProfilePage() {
-  const theme = useTheme()
   const [profile, setProfile] = useState<CustomerProfile | null>(null)
   const [completedPackages, setCompletedPackages] = useState<number | null>(null)
   const [completedSpend, setCompletedSpend] = useState<number | null>(null)
@@ -250,22 +208,9 @@ export default function ProfilePage() {
               id={profile ? 'notifications-title' : 'appearance-title'}
               className="mb-3 text-title-md text-primary"
             >
-              {profile ? 'اعلان‌ها' : 'ظاهر'}
+              {profile ? 'تنظیمات برنامه' : 'ظاهر برنامه'}
             </h2>
-            {profile ? (
-              <>
-                <Toggle label="یادآوری تحویل" defaultChecked />
-                <Toggle label="اعلان موجودی" />
-              </>
-            ) : null}
-            <div className={profile ? 'mt-2 border-t border-border-default pt-2' : undefined}>
-              <Toggle
-                id="dark-mode-toggle"
-                label="حالت تاریک"
-                checked={theme === 'dark'}
-                onChange={(enabled) => setTheme(enabled ? 'dark' : 'light')}
-              />
-            </div>
+            <AccountPreferences role="customer" showNotifications={Boolean(profile)} />
           </section>
 
           {profile ? (

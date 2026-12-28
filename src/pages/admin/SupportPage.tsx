@@ -16,6 +16,7 @@ import { describeError, type DescribedError } from '@/features/vendor-approval/e
 import { StateCard } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
 import { formatNumber } from '@/lib/format'
+import { CommentReports } from '@/features/admin/CommentReports'
 
 const STATUS_META: Record<SupportTicketStatus, { label: string; className: string }> = {
   open: { label: 'باز', className: 'bg-error-subtle text-error' },
@@ -38,6 +39,14 @@ export default function AdminSupportPage() {
   const [nextStatus, setNextStatus] = useState<SupportTicketStatus>('resolved')
   const [submitting, setSubmitting] = useState(false)
   const [banner, setBanner] = useState<{ tone: 'success' | 'error'; message: string } | null>(null)
+
+  useEffect(() => {
+    if (location.hash !== '#comment-reports' || loading) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById('comment-reports')?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [location.hash, loading])
 
   useEffect(() => {
     const previousTitle = document.title
@@ -246,6 +255,8 @@ export default function AdminSupportPage() {
           ))}
         </div>
       )}
+
+      <CommentReports />
 
       <Modal
         open={Boolean(selected)}

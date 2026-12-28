@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, ImagePlus, MapPin, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { TextArea } from '@/components/ui/TextArea'
 import { DEFAULT_STORE_CATEGORIES, storeService } from '@/services/storeService'
 import { sanitizeImageUrl } from '@/lib/sanitize'
+import { VendorStoreFeedback } from '@/features/store-comments/VendorStoreFeedback'
 import type { StoreCategoryOption } from '@/services/storeService'
 import type {
   OpeningDay,
@@ -169,6 +170,7 @@ return (
 
 export default function StoreProfilePage() {
   const params = useParams()
+  const { hash } = useLocation()
   const id = params.id ?? ''
   const navigate = useNavigate()
   const uploadId = useId()
@@ -186,6 +188,14 @@ export default function StoreProfilePage() {
   const [selectingLocation, setSelectingLocation] = useState(false)
   const [categories, setCategories] = useState<StoreCategoryOption[]>(DEFAULT_STORE_CATEGORIES)
   const loading = !profile || profile.id !== id
+
+  useEffect(() => {
+    if (hash !== '#store-feedback' || !profile?.store) return
+    const frame = requestAnimationFrame(() => {
+      document.getElementById('store-feedback')?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [hash, profile?.store])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -283,6 +293,7 @@ export default function StoreProfilePage() {
   const isReadOnly = source === 'request'
 
   return (
+    <>
     <form onSubmit={save} className="flex flex-col gap-6 p-4 pb-8 lg:p-12">
       <div className="mx-auto flex w-full max-w-[1084px] items-center gap-3">
         <Link
@@ -309,14 +320,6 @@ export default function StoreProfilePage() {
         >
           {store.statusLabel}
         </span>
-        {source === 'store' && store.status === 'approved' && (
-          <Link
-            to={`/vendor/stores/${encodeURIComponent(store.id)}/comments`}
-            className="text-label-md text-interactive underline underline-offset-4"
-          >
-            دیدگاه‌های مشتریان
-          </Link>
-        )}
       </div>
 
       {error && (
@@ -533,5 +536,11 @@ export default function StoreProfilePage() {
         </div>
       )}
     </form>
+    {source === 'store' && store.status === 'approved' && (
+      <div id="store-feedback" dir="rtl" className="scroll-mt-20 px-4 pb-8 lg:px-12 lg:pb-12">
+        <VendorStoreFeedback key={store.id} storeId={store.id} storeName={store.name} />
+      </div>
+    )}
+    </>
   )
 }

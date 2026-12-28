@@ -1,10 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Input } from '@/components/ui/Input'
 import { SearchField } from '@/components/ui/SearchField'
-import { adminAuthApi } from '@/features/auth/api/adminAuthApi'
 import {
   adminSupportSettingsApi,
   type AdminActivityLogItem,
@@ -12,15 +11,13 @@ import {
 import { describeError, type DescribedError } from '@/features/vendor-approval/errors'
 import { StateCard } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
-import { toPersianDigits } from '@/lib/digits'
+import { AdminAccountCard } from '@/features/admin/AdminAccountCard'
 
 type SettingsTab = 'account' | 'activity'
 
 export default function AdminSettingsPage() {
-  const navigate = useNavigate()
   const location = useLocation()
   const loginReturnTo = encodeURIComponent(location.pathname + location.search)
-  const session = adminAuthApi.getStoredSession()
 
   const [tab, setTab] = useState<SettingsTab>('account')
   const [reloadCount, setReloadCount] = useState(0)
@@ -130,7 +127,9 @@ export default function AdminSettingsPage() {
           aria-selected={tab === 'account'}
           onClick={() => setTab('account')}
           className={`h-10 rounded-md text-label-md font-semibold transition-colors ${
-            tab === 'account' ? 'bg-surface-sage text-primary' : 'text-text-secondary hover:bg-surface-secondary'
+            tab === 'account'
+              ? 'bg-surface-sage text-primary'
+              : 'text-text-secondary hover:bg-surface-secondary'
           }`}
         >
           حساب مدیر
@@ -141,7 +140,9 @@ export default function AdminSettingsPage() {
           aria-selected={tab === 'activity'}
           onClick={() => setTab('activity')}
           className={`h-10 rounded-md text-label-md font-semibold transition-colors ${
-            tab === 'activity' ? 'bg-surface-sage text-primary' : 'text-text-secondary hover:bg-surface-secondary'
+            tab === 'activity'
+              ? 'bg-surface-sage text-primary'
+              : 'text-text-secondary hover:bg-surface-secondary'
           }`}
         >
           فعالیت مدیریت
@@ -152,37 +153,7 @@ export default function AdminSettingsPage() {
 
       {tab === 'account' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
-          <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-5">
-            <h2 className="text-title-md text-primary">اطلاعات حساب مدیر</h2>
-            <dl className="flex flex-col gap-3">
-              <div className="flex justify-between gap-4">
-                <dt className="text-caption text-text-secondary">نقش</dt>
-                <dd className="text-label-md text-primary">مدیر سیستم</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-caption text-text-secondary">شماره تماس</dt>
-                <dd dir="ltr" className="text-label-md text-primary">
-                  {session?.user.phone ? toPersianDigits(session.user.phone) : '—'}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-caption text-text-secondary">وضعیت نشست</dt>
-                <dd className="text-label-md text-success">
-                  {session?.accessToken ? 'متصل' : 'غیرفعال'}
-                </dd>
-              </div>
-            </dl>
-            <Button
-              variant="destructive"
-              fullWidth
-              onClick={() => {
-                adminAuthApi.logout()
-                void navigate('/admin/login', { replace: true })
-              }}
-            >
-              خروج از حساب
-            </Button>
-          </section>
+          <AdminAccountCard />
 
           <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-5">
             <h2 className="text-title-md text-primary">تنظیمات پلتفرم</h2>

@@ -31,6 +31,13 @@ export const storeReviewsService = {
     )
   },
 
+  listForAdmin(storeId: string, page: number, signal?: AbortSignal, limit = 20) {
+    return apiRequest<StoreReviewPage>(
+      `/admin/stores/${encodeURIComponent(storeId)}/reviews?page=${page}&limit=${limit}`,
+      { signal },
+    )
+  },
+
   getForOrder(orderId: string, signal?: AbortSignal) {
     return apiRequest<StoreReview>(orderReviewPath(orderId), { signal })
   },
