@@ -29,6 +29,7 @@ export function CommentCard({
   bodyEditor,
   replyButton,
   replyEditor,
+  embedded = false,
 }: {
   comment: StoreComment
   storeId: string
@@ -42,6 +43,7 @@ export function CommentCard({
   bodyEditor?: ReactNode
   replyButton?: ReactNode
   replyEditor?: ReactNode
+  embedded?: boolean
 }) {
   const [liking, setLiking] = useState(false)
   const [likeError, setLikeError] = useState('')
@@ -71,7 +73,7 @@ export function CommentCard({
 
   return (
     <article
-      className={`${commentCardClass} flex flex-col gap-2 text-[#1D2722] dark:text-text-primary`}
+      className={`${embedded ? 'py-4' : commentCardClass} flex flex-col gap-2 text-[#1D2722] dark:text-text-primary`}
     >
       <header className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -92,7 +94,7 @@ export function CommentCard({
             </time>
           </div>
         </div>
-        <div className="flex shrink-0 gap-1">
+        <div className={`flex shrink-0 gap-1 ${embedded ? 'hidden' : ''}`}>
           {beforeReport}
           <button
             type="button"
@@ -134,7 +136,21 @@ export function CommentCard({
       <footer
         className={`flex min-h-8 items-center ${replyButton ? 'justify-between' : 'justify-end pt-1'}`}
       >
-        {replyButton}
+        <div className="flex items-center gap-2">
+          {replyButton}
+          {embedded && (
+            <button
+              type="button"
+              disabled={!canInteract || busy || Boolean(reportMessage)}
+              className={commentIconClass}
+              aria-label={reportLabel}
+              title={canInteract ? reportLabel : signInHint}
+              onClick={() => setReportOpen(true)}
+            >
+              <Flag className="size-[18px]" fill={reportMessage ? 'currentColor' : 'none'} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         <button
           type="button"
           disabled={!canInteract || busy || liking}

@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { TextArea } from '@/components/ui/TextArea'
 import { DEFAULT_STORE_CATEGORIES, storeService } from '@/services/storeService'
 import { sanitizeImageUrl } from '@/lib/sanitize'
+import { VendorStoreFeedback } from '@/features/store-comments/VendorStoreFeedback'
 import type { StoreCategoryOption } from '@/services/storeService'
 import type {
   OpeningDay,
@@ -283,6 +284,7 @@ export default function StoreProfilePage() {
   const isReadOnly = source === 'request'
 
   return (
+    <>
     <form onSubmit={save} className="flex flex-col gap-6 p-4 pb-8 lg:p-12">
       <div className="mx-auto flex w-full max-w-[1084px] items-center gap-3">
         <Link
@@ -309,14 +311,6 @@ export default function StoreProfilePage() {
         >
           {store.statusLabel}
         </span>
-        {source === 'store' && store.status === 'approved' && (
-          <Link
-            to={`/vendor/stores/${encodeURIComponent(store.id)}/comments`}
-            className="text-label-md text-interactive underline underline-offset-4"
-          >
-            دیدگاه‌های مشتریان
-          </Link>
-        )}
       </div>
 
       {error && (
@@ -533,5 +527,11 @@ export default function StoreProfilePage() {
         </div>
       )}
     </form>
+    {source === 'store' && store.status === 'approved' && (
+      <div dir="rtl" className="px-4 pb-8 lg:px-12 lg:pb-12">
+        <VendorStoreFeedback key={store.id} storeId={store.id} storeName={store.name} />
+      </div>
+    )}
+    </>
   )
 }
