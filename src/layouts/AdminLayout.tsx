@@ -258,7 +258,7 @@ function AdminSessionAction({ onNavigate }: { onNavigate?: () => void }) {
     return (
       <div className="mt-auto border-t border-border-default pt-3">
         <Link
-          to={`/admin/login?returnTo=${returnTo}`}
+          to={`/login?returnTo=${returnTo}`}
           onClick={onNavigate}
           className="flex h-11 items-center gap-3 rounded-[12px] px-3 text-label-md font-semibold text-primary transition-colors hover:bg-surface-secondary"
         >
@@ -276,7 +276,7 @@ function AdminSessionAction({ onNavigate }: { onNavigate?: () => void }) {
         onClick={() => {
           onNavigate?.()
           adminAuthApi.logout()
-          void navigate('/admin/login', { replace: true })
+          void navigate('/login', { replace: true })
         }}
         className="flex h-11 w-full items-center gap-3 rounded-[12px] px-3 text-label-md font-semibold text-error transition-colors hover:bg-error-subtle"
       >

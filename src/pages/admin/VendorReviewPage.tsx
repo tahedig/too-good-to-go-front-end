@@ -143,7 +143,7 @@ export default function VendorReviewPage({ mode }: { mode: VendorListMode }) {
             loadError.unauthorized || loadError.forbidden ? (
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Link
-                  to={`/admin/login?returnTo=${loginReturnTo}`}
+                  to={`/login?returnTo=${loginReturnTo}`}
                   className={linkButtonClass('primary', 'w-full')}
                 >
                   ورود به پنل مدیریت

@@ -197,7 +197,7 @@ export default function AdminDashboardPage() {
           <InlineAlert tone={needsAuth ? 'warning' : 'error'}>{error.message}</InlineAlert>
           <div className="flex flex-wrap items-center gap-3">
             {needsAuth && (
-              <Button size="md" onClick={() => void navigate('/admin/login?returnTo=/admin')}>
+              <Button size="md" onClick={() => void navigate('/login?returnTo=/admin')}>
                 ورود به پنل مدیریت
               </Button>
             )}

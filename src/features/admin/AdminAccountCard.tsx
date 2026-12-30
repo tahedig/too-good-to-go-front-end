@@ -132,7 +132,7 @@ export function AdminAccountCard() {
         fullWidth
         onClick={() => {
           adminAuthApi.logout()
-          void navigate('/admin/login', { replace: true })
+          void navigate('/login', { replace: true })
         }}
       >
         خروج از حساب

@@ -35,7 +35,7 @@ export default function RequireRole({
   const currentAuth = auth
 
   if (!currentAuth || currentAuth.expired) {
-    const loginPath = role === 'admin' ? '/admin/login' : '/login'
+    const loginPath = '/login'
     const isIndexRoute = location.pathname === '/admin' || location.pathname === '/vendor'
     const target = isIndexRoute
       ? loginPath
