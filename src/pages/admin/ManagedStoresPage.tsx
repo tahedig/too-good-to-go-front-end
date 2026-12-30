@@ -35,7 +35,29 @@ const FILTERS: { value: StatusFilter; label: string; tone: string }[] = [
 
 const PAGE_SIZE = 20
 
-function StoreStatusPill({ active }: { active: boolean }) {
+function StoreStatusPill({
+  active,
+  vendorStatus,
+}: {
+  active: boolean
+  vendorStatus: string
+}) {
+  if (vendorStatus === 'pending') {
+    return (
+      <AdminStatusPill label="در انتظار بررسی" className="bg-warning-subtle text-warning" />
+    )
+  }
+  if (vendorStatus === 'rejected') {
+    return <AdminStatusPill label="ردشده" className="bg-error-subtle text-error" />
+  }
+  if (vendorStatus === 'suspended') {
+    return (
+      <AdminStatusPill
+        label="تعلیق‌شده"
+        className="bg-surface-secondary text-text-secondary"
+      />
+    )
+  }
   return (
     <AdminStatusPill
       label={active ? 'فعال' : 'غیرفعال'}
@@ -266,7 +288,7 @@ export default function ManagedStoresPage() {
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
                 <div className="flex flex-col gap-3">
-                  <StoreStatusPill active={store.isActive} />
+                  <StoreStatusPill active={store.isActive} vendorStatus={store.vendorStatus} />
 
                   <dl className="flex flex-col gap-3 text-body-md">
                     <div className="flex justify-between gap-4">

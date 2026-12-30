@@ -11,7 +11,6 @@ import { getSettlementStatusMeta } from '@/features/admin/utils/adminLabels'
 import { adminFinanceApi, type AdminSettlementItem } from '@/features/admin/api/adminFinanceApi'
 import { describeError } from '@/features/vendor-approval/errors'
 import { StateCard } from '@/features/vendor-approval/components/VendorUi'
-import { toPersianDigits } from '@/lib/digits'
 import { formatNumber } from '@/lib/format'
 
 export function SettlementsSection({
@@ -53,7 +52,7 @@ export function SettlementsSection({
           { value: 'all', label: 'همه' },
           { value: 'pending', label: 'در انتظار بررسی' },
           { value: 'approved', label: 'تأییدشده' },
-          { value: 'completed', label: 'تکمیل‌شده' },
+          { value: 'paid', label: 'پرداخت‌شده' },
           { value: 'rejected', label: 'ردشده' },
         ]}
       />
@@ -81,12 +80,16 @@ export function SettlementsSection({
                     <DetailRow label="مالک">{item.vendorName}</DetailRow>
                     <DetailRow label="مبلغ">{formatNumber(item.amount)} تومان</DetailRow>
                     <DetailRow label="شبا">
-                      <span dir="ltr">{toPersianDigits(item.iban)}</span>
+                      <span dir="ltr" className="select-all font-mono text-xs">
+                        {item.iban}
+                      </span>
                     </DetailRow>
                     <DetailRow label="تاریخ درخواست">{item.createdAt}</DetailRow>
                     {item.bankReference && (
                       <DetailRow label="کد پیگیری بانکی">
-                        <span dir="ltr">{toPersianDigits(item.bankReference)}</span>
+                        <span dir="ltr" className="select-all font-mono text-xs">
+                          {item.bankReference}
+                        </span>
                       </DetailRow>
                     )}
                     {item.rejectionReason && (

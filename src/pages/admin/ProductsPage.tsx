@@ -130,10 +130,8 @@ export default function AdminProductsPage() {
 
   const categoryOptions =
     categories.length > 0
-      ? categories.map((cat) => ({ value: cat.slug || cat.name, label: cat.name }))
-      : Array.from(new Set(items.map((p) => p.category).filter((c) => c && c !== '—'))).map(
-          (cat) => ({ value: cat, label: cat }),
-        )
+      ? categories.map((cat) => ({ value: String(cat.id), label: cat.name }))
+      : []
 
   async function handleConfirmToggle() {
     if (!pendingToggle) return
@@ -272,10 +270,10 @@ export default function AdminProductsPage() {
                   <img
                     src={sanitizeImageUrl(product.imageUrl)}
                     alt={product.title}
-                    className="aspect-[16/9] w-full object-cover lg:max-h-72"
+                    className="aspect-[16/9] w-full object-cover lg:max-h-56"
                   />
                 ) : (
-                  <div className="grid aspect-[16/9] w-full place-items-center text-text-secondary lg:max-h-72">
+                  <div className="grid aspect-[16/9] w-full place-items-center text-text-secondary lg:max-h-56">
                     <ShoppingBag className="size-10" strokeWidth={1.5} />
                   </div>
                 )}

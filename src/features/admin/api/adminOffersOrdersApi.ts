@@ -133,7 +133,7 @@ function normalizeOffer(raw: Record<string, unknown>): AdminOfferItem {
     ownerName: String(raw.owner_name ?? raw.vendor_owner_name ?? '—'),
     category: String(raw.category_name ?? raw.category ?? '—'),
     originalPrice: typeof raw.original_price === 'number' ? raw.original_price : null,
-    price: Number(raw.price ?? raw.discounted_price ?? 0),
+    price: Number(raw.discount_price ?? raw.price ?? raw.discounted_price ?? 0),
     quantityAvailable: Number(raw.quantity_available ?? raw.stock ?? raw.quantity ?? 0),
     reservedCount: Number(raw.reserved_count ?? 0),
     pickupDate: formatAdminDate(rawDate),

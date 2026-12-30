@@ -52,8 +52,10 @@ export function SubscriptionsSection({
         options={[
           { value: 'all', label: 'همه' },
           { value: 'active', label: 'فعال' },
-          { value: 'pending_upgrade', label: 'در انتظار ارتقا' },
+          { value: 'pending_review', label: 'در انتظار بررسی' },
           { value: 'expired', label: 'منقضی‌شده' },
+          { value: 'rejected', label: 'ردشده' },
+          { value: 'cancelled', label: 'لغوشده' },
         ]}
       />
       {subscriptions.length === 0 ? (
@@ -82,7 +84,9 @@ export function SubscriptionsSection({
                     <DetailRow label="شروع">{sub.startsAt}</DetailRow>
                     <DetailRow label="پایان">{sub.endsAt}</DetailRow>
                   </dl>
-                  {(sub.status === 'pending_upgrade' || sub.status === 'pending') && (
+                  {(sub.status === 'pending_review' ||
+                    sub.status === 'pending_upgrade' ||
+                    sub.status === 'pending') && (
                     <Button
                       size="md"
                       fullWidth

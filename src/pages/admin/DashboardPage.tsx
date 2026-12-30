@@ -290,7 +290,14 @@ export default function AdminDashboardPage() {
                     />
                   </div>
                   <div className="grid grid-cols-2 items-start gap-4">
-                    <span className="text-body-md text-text-secondary">{item.ownerName}</span>
+                    <span className="text-body-md text-text-secondary">
+                      {item.ownerName} ·{' '}
+                      {item.type === 'store_decision'
+                        ? 'تصمیم مدیریت'
+                        : item.type === 'reservation'
+                          ? 'رزرو'
+                          : 'درخواست ثبت'}
+                    </span>
                     <span className="text-label-md text-primary">{item.dateLabel}</span>
                   </div>
                 </Link>

@@ -5,7 +5,6 @@ import {
   getTransactionTypeLabel,
 } from '@/features/admin/utils/adminLabels'
 import type { AdminTransactionItem } from '@/features/admin/api/adminFinanceApi'
-import { toPersianDigits } from '@/lib/digits'
 import { formatNumber } from '@/lib/format'
 
 export function TransactionsSection({
@@ -41,12 +40,13 @@ export function TransactionsSection({
           <p className="text-body-md text-text-secondary">تراکنشی یافت نشد.</p>
         ) : (
           <div className="flex flex-col gap-3">
-            {transactions.map((tx) => {
+            {transactions.map((tx, index) => {
               const statusMeta = getTransactionStatusMeta(tx.status)
               const typeLabel = getTransactionTypeLabel(tx.type)
+              const hasCustomer = Boolean(tx.customerName?.trim() && tx.customerName.trim() !== '—')
               return (
                 <div
-                  key={tx.id}
+                  key={`${tx.type}-${tx.id}-${tx.reference || index}`}
                   className="flex flex-col gap-2 rounded-lg border border-border-default p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex flex-col gap-1">
@@ -61,12 +61,15 @@ export function TransactionsSection({
                       />
                     </div>
                     <p className="text-caption text-text-secondary">
-                      {tx.customerName !== '—' ? `${tx.customerName} · ` : ''}
+                      {hasCustomer ? `${tx.customerName} · ` : ''}
                       {tx.completedAt}
                     </p>
                     {tx.reference && (
                       <p className="text-caption text-text-secondary">
-                        کد پیگیری: <span dir="ltr">{toPersianDigits(tx.reference)}</span>
+                        کد پیگیری:{' '}
+                        <span dir="ltr" className="select-all font-mono">
+                          {tx.reference}
+                        </span>
                       </p>
                     )}
                   </div>
