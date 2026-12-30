@@ -272,10 +272,10 @@ export default function AdminProductsPage() {
                   <img
                     src={sanitizeImageUrl(product.imageUrl)}
                     alt={product.title}
-                    className="aspect-[16/9] w-full object-cover lg:aspect-[5/1]"
+                    className="aspect-[16/9] w-full object-cover lg:max-h-72"
                   />
                 ) : (
-                  <div className="grid aspect-[16/9] w-full place-items-center text-text-secondary lg:aspect-[5/1]">
+                  <div className="grid aspect-[16/9] w-full place-items-center text-text-secondary lg:max-h-72">
                     <ShoppingBag className="size-10" strokeWidth={1.5} />
                   </div>
                 )}

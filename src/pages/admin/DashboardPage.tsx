@@ -273,8 +273,8 @@ export default function AdminDashboardPage() {
           </p>
         ) : (
           <ul className="flex flex-col gap-2.5 lg:gap-4">
-            {recentActivity.map((item) => (
-              <li key={item.id}>
+            {recentActivity.map((item, index) => (
+              <li key={`${item.type}-${item.id}-${index}`}>
                 <Link
                   to={getActivityRoute(item.type, item.id)}
                   state={{ backTo: '/admin' }}

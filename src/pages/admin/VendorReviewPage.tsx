@@ -237,7 +237,7 @@ export default function VendorReviewPage({ mode }: { mode: VendorListMode }) {
           <img
             src={sanitizeImageUrl(vendor.imageUrl)}
             alt={`نمای فروشگاه ${vendor.storeName}`}
-            className="aspect-[16/9] w-full rounded-lg object-cover lg:aspect-[6/1]"
+            className="aspect-[16/9] w-full rounded-lg object-cover lg:max-h-72"
           />
         )}
         {vendor.description && <p className="text-body-md">{vendor.description}</p>}
