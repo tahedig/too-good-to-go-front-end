@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ChevronDown,
   CircleHelp,
+  ClipboardCheck,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -19,6 +20,9 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { adminAuthApi } from '@/features/auth/api/adminAuthApi'
+import { formatTodayTehranPersian } from '@/features/admin/utils/adminFormat'
+import { toPersianDigits } from '@/lib/digits'
+import { sanitizeReturnTo } from '@/lib/sanitize'
 
 type NavItem = {
   to: string
@@ -41,7 +45,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     to: '/admin/store-requests',
     label: 'درخواست فروشگاه‌ها',
-    icon: PackageCheck,
+    icon: ClipboardCheck,
     matches: (pathname) =>
       pathname === '/admin/store-requests' || pathname.startsWith('/admin/store-requests/'),
   },
@@ -67,7 +71,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     to: '/admin/orders',
-    label: 'سفارشات',
+    label: 'سفارش‌ها',
     icon: PackageCheck,
     matches: (pathname) => pathname === '/admin/orders' || pathname.startsWith('/admin/orders/'),
   },
@@ -128,7 +132,12 @@ function getAdminPageTitle(pathname: string): string {
   return match?.label ?? 'داشبورد'
 }
 
-function getAdminBackTo(pathname: string): string | null {
+function getAdminBackTo(pathname: string, state: unknown): string | null {
+  const customBackTo = (state as { backTo?: string } | null)?.backTo
+  if (typeof customBackTo === 'string') {
+    const safe = sanitizeReturnTo(customBackTo, '')
+    if (safe === '/admin' || safe.startsWith('/admin/')) return safe
+  }
   const normalized = normalizePathname(pathname)
   if (normalized.startsWith('/admin/store-requests/')) return '/admin/store-requests'
   if (normalized.startsWith('/admin/stores/')) return '/admin/stores'
@@ -136,14 +145,6 @@ function getAdminBackTo(pathname: string): string | null {
   if (normalized.startsWith('/admin/orders/')) return '/admin/orders'
   if (normalized.startsWith('/admin/customers/')) return '/admin/customers'
   return null
-}
-
-function formatTodayPersianDate(): string {
-  return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date())
 }
 
 function BrandRow({ onClose }: { onClose?: () => void }) {
@@ -172,6 +173,13 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const onFinanceRoute =
     normalizedPathname === '/admin/finance' || normalizedPathname.startsWith('/admin/finance/')
   const [financeExpanded, setFinanceExpanded] = useState(onFinanceRoute)
+  const [prevOnFinanceRoute, setPrevOnFinanceRoute] = useState(onFinanceRoute)
+  if (onFinanceRoute !== prevOnFinanceRoute) {
+    setPrevOnFinanceRoute(onFinanceRoute)
+    if (onFinanceRoute) {
+      setFinanceExpanded(true)
+    }
+  }
 
   return (
     <nav aria-label="ناوبری مدیریت" className="flex min-h-0 flex-col gap-1 overflow-y-auto">
@@ -233,14 +241,24 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 function AdminSessionAction({ onNavigate }: { onNavigate?: () => void }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const session = adminAuthApi.getStoredSession()
+  const [session, setSession] = useState(() => adminAuthApi.getStoredSession())
   const returnTo = encodeURIComponent(location.pathname + location.search)
+
+  useEffect(() => {
+    const sync = () => setSession(adminAuthApi.getStoredSession())
+    window.addEventListener('auth-session-changed', sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener('auth-session-changed', sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [])
 
   if (!session?.accessToken) {
     return (
       <div className="mt-auto border-t border-border-default pt-3">
         <Link
-          to={`/admin/login?returnTo=${returnTo}`}
+          to={`/login?returnTo=${returnTo}`}
           onClick={onNavigate}
           className="flex h-11 items-center gap-3 rounded-[12px] px-3 text-label-md font-semibold text-primary transition-colors hover:bg-surface-secondary"
         >
@@ -256,9 +274,9 @@ function AdminSessionAction({ onNavigate }: { onNavigate?: () => void }) {
       <button
         type="button"
         onClick={() => {
-          adminAuthApi.logout()
           onNavigate?.()
-          void navigate('/admin/login', { replace: true })
+          adminAuthApi.logout()
+          void navigate('/login', { replace: true })
         }}
         className="flex h-11 w-full items-center gap-3 rounded-[12px] px-3 text-label-md font-semibold text-error transition-colors hover:bg-error-subtle"
       >
@@ -270,10 +288,11 @@ function AdminSessionAction({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export default function AdminLayout() {
-  const { pathname } = useLocation()
-  const backTo = getAdminBackTo(pathname)
+  const { pathname, state } = useLocation()
+  const backTo = getAdminBackTo(pathname, state)
   const pageTitle = getAdminPageTitle(pathname)
-  const todayDate = formatTodayPersianDate()
+  const todayDate = formatTodayTehranPersian()
+  const adminPhone = adminAuthApi.getStoredSession()?.user.phone
   const [menuOpen, setMenuOpen] = useState(false)
   const drawerRef = useRef<HTMLElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
@@ -353,7 +372,9 @@ export default function AdminLayout() {
               <div className="flex items-center gap-3">
                 <div className="flex flex-col items-start">
                   <span className="text-title-md text-primary">ته‌دیگ · مدیریت</span>
-                  <span className="text-body-md text-text-secondary">فضای مدیریت</span>
+                  <span className="text-body-md text-text-secondary" dir={adminPhone ? 'ltr' : undefined}>
+                    {adminPhone ? toPersianDigits(adminPhone) : 'فضای مدیریت'}
+                  </span>
                 </div>
                 <span
                   aria-hidden="true"

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { MapPin, Store } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -9,6 +9,13 @@ import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { TextArea } from '@/components/ui/TextArea'
 import {
+  AdminErrorCard,
+  AdminStatusPill,
+  DetailRow,
+} from '@/features/admin/components/AdminUi'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
+import { getSubscriptionStatusMeta } from '@/features/admin/utils/adminLabels'
+import {
   adminManagedStoresApi,
   type AdminManagedStore,
   type AdminStoreOfferItem,
@@ -17,31 +24,19 @@ import {
 } from '@/features/admin/api/adminManagedStoresApi'
 import { formatPhone, formatVendorDate } from '@/features/vendor-approval/constants'
 import { describeError, type DescribedError } from '@/features/vendor-approval/errors'
-import { BackToListLink, StateCard } from '@/features/vendor-approval/components/VendorUi'
+import { BackToListLink } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
 import { toPersianDigits } from '@/lib/digits'
 import { formatNumber } from '@/lib/format'
 import { VendorStoreFeedback } from '@/features/store-comments/VendorStoreFeedback'
 
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4">
-      <dt className="shrink-0 text-caption text-text-secondary">{label}</dt>
-      <dd className="text-end text-label-md text-primary">{children}</dd>
-    </div>
-  )
-}
-
 function StatusPill({ active, labels }: { active: boolean; labels?: [string, string] }) {
   const [activeLabel, inactiveLabel] = labels ?? ['فعال', 'غیرفعال']
   return (
-    <span
-      className={`inline-flex h-7 w-full items-center justify-center rounded-sm px-2 text-caption whitespace-nowrap ${
-        active ? 'bg-surface-sage text-success' : 'bg-error-subtle text-error'
-      }`}
-    >
-      {active ? activeLabel : inactiveLabel}
-    </span>
+    <AdminStatusPill
+      label={active ? activeLabel : inactiveLabel}
+      className={active ? 'bg-surface-sage text-success' : 'bg-error-subtle text-error'}
+    />
   )
 }
 
@@ -56,9 +51,9 @@ function formatWorkingHours(store: AdminManagedStore): { label: string; value: s
 }
 
 export default function StoreDetailsPage() {
+  useDocumentTitle('مشخصات فروشگاه')
   const { vendorId = '' } = useParams()
   const location = useLocation()
-  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
 
   const [reloadCount, setReloadCount] = useState(0)
   const [store, setStore] = useState<AdminManagedStore | null>(null)
@@ -66,6 +61,8 @@ export default function StoreDetailsPage() {
   const [subscription, setSubscription] = useState<AdminStoreSubscription | null>(null)
   const [offers, setOffers] = useState<AdminStoreOfferItem[]>([])
   const [orders, setOrders] = useState<AdminStoreOrderItem[]>([])
+  const [offersError, setOffersError] = useState('')
+  const [ordersError, setOrdersError] = useState('')
 
   const [banner, setBanner] = useState<{ tone: 'success' | 'error'; message: string } | null>(null)
   const [confirmStoreToggle, setConfirmStoreToggle] = useState(false)
@@ -83,14 +80,6 @@ export default function StoreDetailsPage() {
   const [editBio, setEditBio] = useState('')
   const [savingEdit, setSavingEdit] = useState(false)
   const [editError, setEditError] = useState('')
-
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'مشخصات فروشگاه | ته‌دیگ'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
 
   useEffect(() => {
     let active = true
@@ -117,13 +106,29 @@ export default function StoreDetailsPage() {
 
     adminManagedStoresApi
       .getOffers(vendorId)
-      .then((list) => active && setOffers(list))
-      .catch(() => active && setOffers([]))
+      .then((list) => {
+        if (!active) return
+        setOffersError('')
+        setOffers(list)
+      })
+      .catch((caught) => {
+        if (!active) return
+        setOffers([])
+        setOffersError(describeError(caught, 'بارگذاری محصولات فروشگاه انجام نشد.').message)
+      })
 
     adminManagedStoresApi
       .getOrders(vendorId)
-      .then((list) => active && setOrders(list))
-      .catch(() => active && setOrders([]))
+      .then((list) => {
+        if (!active) return
+        setOrdersError('')
+        setOrders(list)
+      })
+      .catch((caught) => {
+        if (!active) return
+        setOrders([])
+        setOrdersError(describeError(caught, 'بارگذاری سفارش‌های فروشگاه انجام نشد.').message)
+      })
 
     return () => {
       active = false
@@ -201,48 +206,15 @@ export default function StoreDetailsPage() {
   if (loadError) {
     return (
       <div className="mx-auto flex w-full max-w-160 flex-col gap-4">
-        <StateCard
-          tone="error"
+        <AdminErrorCard
           title={loadError.notFound ? 'فروشگاه پیدا نشد' : 'اطلاعات فروشگاه بارگذاری نشد'}
-          action={
-            loadError.unauthorized || loadError.forbidden ? (
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Link
-                  to={`/admin/login?returnTo=${loginReturnTo}`}
-                  className={linkButtonClass('primary', 'w-full')}
-                >
-                  ورود به پنل مدیریت
-                </Link>
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  size="md"
-                  onClick={() => {
-                    setLoadError(null)
-                    setReloadCount((c) => c + 1)
-                  }}
-                >
-                  تلاش دوباره
-                </Button>
-              </div>
-            ) : (
-              !loadError.notFound && (
-                <Button
-                  fullWidth
-                  size="md"
-                  onClick={() => {
-                    setLoadError(null)
-                    setReloadCount((c) => c + 1)
-                  }}
-                >
-                  تلاش دوباره
-                </Button>
-              )
-            )
-          }
-        >
-          {loadError.message}
-        </StateCard>
+          error={loadError}
+          hideRetryOnNotFound
+          onRetry={() => {
+            setLoadError(null)
+            setReloadCount((c) => c + 1)
+          }}
+        />
         <BackToListLink to="/admin/stores" label="بازگشت به فروشگاه‌ها" />
       </div>
     )
@@ -258,7 +230,8 @@ export default function StoreDetailsPage() {
   }
 
   const hours = formatWorkingHours(store)
-  const activeOrdersTotal = orders.reduce((sum, order) => sum + order.totalAmount, 0)
+  const ordersTotalAmount = orders.reduce((sum, order) => sum + order.totalAmount, 0)
+  const subMeta = getSubscriptionStatusMeta(subscription?.status)
 
   return (
     <div className="flex flex-col gap-4">
@@ -269,6 +242,10 @@ export default function StoreDetailsPage() {
           variant="secondary"
           size="md"
           onClick={() => {
+            setEditName(store.name)
+            setEditPhone(store.phone)
+            setEditAddress(store.addressLine)
+            setEditBio(store.biography)
             setEditError('')
             setEditOpen(true)
           }}
@@ -350,7 +327,8 @@ export default function StoreDetailsPage() {
               <p className="text-body-md text-text-secondary">{store.addressLine}</p>
               {store.location.latitude !== 0 && store.location.longitude !== 0 && (
                 <p dir="ltr" className="text-caption text-text-secondary">
-                  {store.location.latitude.toFixed(4)}, {store.location.longitude.toFixed(4)}
+                  {toPersianDigits(store.location.latitude.toFixed(4))},{' '}
+                  {toPersianDigits(store.location.longitude.toFixed(4))}
                 </p>
               )}
             </div>
@@ -361,12 +339,12 @@ export default function StoreDetailsPage() {
           <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface-sage/45 p-4 lg:p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-title-md text-primary">اشتراک فروشنده</h2>
-              <span className="rounded-sm bg-warning-subtle px-2.5 py-1 text-caption text-warning">
-                {subscription?.status === 'pending' ? 'در انتظار بررسی' : 'فعال'}
+              <span className={`rounded-sm px-2.5 py-1 text-caption ${subMeta.className}`}>
+                {subMeta.label}
               </span>
             </div>
             <dl className="flex flex-col gap-3">
-              <DetailRow label="پلن فعلی">{subscription?.planName ?? 'پایه'}</DetailRow>
+              <DetailRow label="طرح فعلی">{subscription?.planName ?? 'پایه'}</DetailRow>
               <DetailRow label="کمیسیون">
                 {subscription?.commissionRate !== null && subscription?.commissionRate !== undefined
                   ? `${toPersianDigits(subscription.commissionRate)}٪`
@@ -384,7 +362,12 @@ export default function StoreDetailsPage() {
             </dl>
           </section>
 
-          {offers.length === 0 ? (
+          {offersError ? (
+            <section className="flex flex-col gap-2 rounded-lg border border-border-default bg-surface p-4 lg:p-5">
+              <h2 className="text-title-md text-primary">محصولات فروشگاه</h2>
+              <InlineAlert tone="error">{offersError}</InlineAlert>
+            </section>
+          ) : offers.length === 0 ? (
             <section className="flex flex-col gap-2 rounded-lg border border-border-default bg-surface p-4 lg:p-5">
               <h2 className="text-title-md text-primary">محصولات فروشگاه</h2>
               <p className="text-body-md text-text-secondary">
@@ -426,7 +409,7 @@ export default function StoreDetailsPage() {
                   </Button>
                   <Link
                     to={`/admin/products/${encodeURIComponent(offer.id)}`}
-                    state={{ offer }}
+                    state={{ offer, backTo: location.pathname }}
                     className={linkButtonClass('outline', 'w-full')}
                   >
                     جزئیات
@@ -437,9 +420,11 @@ export default function StoreDetailsPage() {
           )}
 
           <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 lg:p-5">
-            <h2 className="text-title-md text-primary">سفارشات فعال</h2>
-            {orders.length === 0 ? (
-              <p className="text-body-md text-text-secondary">سفارش فعالی وجود ندارد.</p>
+            <h2 className="text-title-md text-primary">سفارش‌های اخیر</h2>
+            {ordersError ? (
+              <InlineAlert tone="error">{ordersError}</InlineAlert>
+            ) : orders.length === 0 ? (
+              <p className="text-body-md text-text-secondary">سفارشی ثبت نشده است.</p>
             ) : (
               <dl className="flex flex-col gap-3">
                 {orders.slice(0, 5).map((order) => (
@@ -447,11 +432,14 @@ export default function StoreDetailsPage() {
                     {formatNumber(order.quantity)} بسته · {formatNumber(order.totalAmount)} تومان
                   </DetailRow>
                 ))}
-                <DetailRow label="ارزش رزروها">{formatNumber(activeOrdersTotal)} تومان</DetailRow>
+                <DetailRow label="جمع سفارش‌ها">{formatNumber(ordersTotalAmount)} تومان</DetailRow>
               </dl>
             )}
-            <Link to="/admin/orders" className={linkButtonClass('outline', 'w-full')}>
-              سفارشات
+            <Link
+              to={`/admin/orders?store_id=${encodeURIComponent(store.id)}`}
+              className={linkButtonClass('outline', 'w-full')}
+            >
+              مشاهده سفارش‌های فروشگاه
             </Link>
           </section>
         </div>
@@ -477,6 +465,7 @@ export default function StoreDetailsPage() {
         }
         cancelLabel="لغو"
         confirmLabel={store.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+        tone={store.isActive ? 'destructive' : 'default'}
         isLoading={storeToggling}
         error={storeToggleError}
       />
@@ -489,6 +478,7 @@ export default function StoreDetailsPage() {
         description={pendingOfferToggle?.title ?? ''}
         cancelLabel="لغو"
         confirmLabel={pendingOfferToggle?.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+        tone={pendingOfferToggle?.isActive ? 'destructive' : 'default'}
         isLoading={offerToggling}
         error={offerToggleError}
       />

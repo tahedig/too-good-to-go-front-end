@@ -1,4 +1,5 @@
 import { apiRequest } from '@/lib/api/client'
+import { buildAdminQuery } from './../utils/adminFormat'
 
 export type CommentReportStatus = 'pending' | 'reviewed' | 'rejected'
 
@@ -28,16 +29,23 @@ type CommentReportPage = {
 
 export const adminCommentReportsApi = {
   listForStore(storeId: string, page: number, admin: boolean, signal?: AbortSignal) {
-    const query = new URLSearchParams({ page: String(page), limit: '50' })
+    const query = buildAdminQuery({
+      page,
+      limit: 50,
+      store_id: admin && storeId ? storeId : undefined,
+    })
     const path = admin
       ? '/admin/comment-reports'
       : `/vendor/stores/${encodeURIComponent(storeId)}/comment-reports`
-    return apiRequest<CommentReportPage>(`${path}?${query}`, { signal })
+    return apiRequest<CommentReportPage>(`${path}${query}`, { signal })
   },
   list(status: 'all' | CommentReportStatus, page: number, signal?: AbortSignal) {
-    const query = new URLSearchParams({ page: String(page), limit: '20' })
-    if (status !== 'all') query.set('status', status)
-    return apiRequest<CommentReportPage>(`/admin/comment-reports?${query}`, { signal })
+    const query = buildAdminQuery({
+      page,
+      limit: 20,
+      status: status !== 'all' ? status : undefined,
+    })
+    return apiRequest<CommentReportPage>(`/admin/comment-reports${query}`, { signal })
   },
 
   review(

@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { SearchField } from '@/components/ui/SearchField'
+import {
+  AdminErrorCard,
+  AdminFilterPills,
+  AdminPagination,
+} from '@/features/admin/components/AdminUi'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
 import { describeError } from '@/features/vendor-approval/errors'
 import type { DescribedError } from '@/features/vendor-approval/errors'
 import { vendorApprovalApi } from '@/features/vendor-approval/api'
@@ -38,6 +43,7 @@ const MODES: Record<
       { status: 'pending', label: 'در انتظار بررسی' },
       { status: 'approved', label: 'تأییدشده' },
       { status: 'rejected', label: 'ردشده' },
+      { status: 'suspended', label: 'تعلیق‌شده' },
     ],
     filters: [
       { value: 'all', label: 'همه', statuses: [], tone: 'bg-surface-sage' },
@@ -53,6 +59,12 @@ const MODES: Record<
         label: 'ردشده',
         statuses: ['rejected'],
         tone: 'bg-error-subtle text-error',
+      },
+      {
+        value: 'suspended',
+        label: 'تعلیق‌شده',
+        statuses: ['suspended'],
+        tone: 'bg-surface-secondary text-text-secondary',
       },
     ],
     emptyTitle: 'درخواستی پیدا نشد',
@@ -112,7 +124,7 @@ function SkeletonRows() {
 
 export default function VendorListPage({ mode }: { mode: VendorListMode }) {
   const config = MODES[mode]
-  const location = useLocation()
+  useDocumentTitle(config.heading)
   const [searchParams, setSearchParams] = useSearchParams()
   const filterValue = config.filters.some((f) => f.value === searchParams.get('status'))
     ? (searchParams.get('status') as string)
@@ -128,6 +140,12 @@ export default function VendorListPage({ mode }: { mode: VendorListMode }) {
     data: VendorListResponse | null
     error: DescribedError | null
   } | null>(null)
+
+  const [prevSearch, setPrevSearch] = useState(search)
+  if (prevSearch !== search) {
+    setPrevSearch(search)
+    setSearchInput(search)
+  }
 
   const updateParams = useCallback(
     (changes: Record<string, string | null>) => {
@@ -189,12 +207,13 @@ export default function VendorListPage({ mode }: { mode: VendorListMode }) {
   const filterSummary = [search, filterValue !== 'all' ? filter.label : null]
     .filter(Boolean)
     .join(' · ')
-  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
 
   return (
     <div className="mx-auto flex w-full max-w-260 flex-col gap-4">
       {data && mode === 'requests' && (
-        <dl className={`grid gap-3 ${config.stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <dl
+          className={`grid gap-3 ${config.stats.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}
+        >
           {config.stats.map(({ status, label }) => (
             <div
               key={status}
@@ -216,62 +235,21 @@ export default function VendorListPage({ mode }: { mode: VendorListMode }) {
         className="bg-surface"
       />
 
-      <div
-        role="group"
-        aria-label="فیلتر وضعیت"
-        className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:px-0"
-        style={{ gridTemplateColumns: `repeat(${config.filters.length}, minmax(0, 1fr))` }}
-      >
-        {config.filters.map((option) => {
-          const selected = option.value === filterValue
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={selected}
-              onClick={() =>
-                updateParams({ status: option.value === 'all' ? null : option.value, page: null })
-              }
-              className={[
-                'h-9 min-w-24 shrink-0 rounded-md px-3 text-start text-label-md transition-shadow',
-                option.tone,
-                selected
-                  ? 'font-bold shadow-[inset_0_0_0_1.5px_var(--color-primary)]'
-                  : 'opacity-80 hover:opacity-100',
-              ].join(' ')}
-            >
-              {option.label}
-            </button>
-          )
-        })}
-      </div>
+      <AdminFilterPills
+        ariaLabel="فیلتر وضعیت"
+        value={filterValue}
+        options={config.filters}
+        onChange={(nextValue) =>
+          updateParams({ status: nextValue === 'all' ? null : nextValue, page: null })
+        }
+      />
 
       {error ? (
-        <StateCard
-          tone="error"
+        <AdminErrorCard
           title={mode === 'requests' ? 'درخواست‌ها بارگذاری نشد' : 'فروشگاه‌ها بارگذاری نشد'}
-          action={
-            error.unauthorized || error.forbidden ? (
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Link
-                  to={`/admin/login?returnTo=${loginReturnTo}`}
-                  className={linkButtonClass('primary', 'w-full')}
-                >
-                  ورود به پنل مدیریت
-                </Link>
-                <Button variant="secondary" fullWidth size="md" onClick={load}>
-                  تلاش دوباره
-                </Button>
-              </div>
-            ) : (
-              <Button fullWidth size="md" onClick={load}>
-                تلاش دوباره
-              </Button>
-            )
-          }
-        >
-          {error.message}
-        </StateCard>
+          error={error}
+          onRetry={load}
+        />
       ) : loading && !data ? (
         <SkeletonRows />
       ) : data && data.items.length === 0 ? (
@@ -401,34 +379,12 @@ export default function VendorListPage({ mode }: { mode: VendorListMode }) {
               })}
             </ul>
 
-            {totalPages > 1 && (
-              <nav
-                aria-label="صفحه‌بندی"
-                className="mt-4 flex items-center justify-between gap-3 border-t border-border-default pt-4"
-              >
-                <Button
-                  variant="tertiary"
-                  size="sm"
-                  icon={<ChevronRight className="size-6" />}
-                  disabled={page <= 1 || loading}
-                  onClick={() => updateParams({ page: String(page - 1) })}
-                >
-                  قبلی
-                </Button>
-                <span className="text-caption text-text-secondary">
-                  صفحهٔ {toPersianDigits(page)} از {toPersianDigits(totalPages)}
-                </span>
-                <Button
-                  variant="tertiary"
-                  size="sm"
-                  disabled={page >= totalPages || loading}
-                  onClick={() => updateParams({ page: String(page + 1) })}
-                >
-                  بعدی
-                  <ChevronLeft className="size-6" />
-                </Button>
-              </nav>
-            )}
+            <AdminPagination
+              page={page}
+              totalPages={totalPages}
+              disabled={loading}
+              onPageChange={(nextPage) => updateParams({ page: String(nextPage) })}
+            />
           </section>
         )
       )}

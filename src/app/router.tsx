@@ -22,7 +22,6 @@ import VendorLoginPage from '@/pages/vendor/LoginPage'
 import VendorFinancePage from '@/pages/vendor/FinancePage'
 import { FINANCE_ITEMS } from '@/features/vendor-finance/navigation'
 import AdminDashboardPage from '@/pages/admin/DashboardPage'
-import AdminLoginPage from '@/pages/admin/LoginPage'
 import VendorListPage from '@/pages/admin/VendorListPage'
 import VendorReviewPage from '@/pages/admin/VendorReviewPage'
 import ManagedStoresPage from '@/pages/admin/ManagedStoresPage'
@@ -84,7 +83,10 @@ export const router = createBrowserRouter([
     element: <AuthLayout />,
     children: [
       { path: '/login', element: <LoginPage /> },
-      { path: '/admin/login', element: <AdminLoginPage /> },
+      {
+        path: '/admin/login',
+        loader: ({ request }) => replace(`/login${new URL(request.url).search}`),
+      },
       { path: '/vendor/login', element: <VendorLoginPage /> },
     ],
   },
@@ -225,7 +227,7 @@ export const router = createBrowserRouter([
       {
         path: 'orders',
         element: <AdminOrdersPage />,
-        handle: { title: 'سفارشات' },
+        handle: { title: 'سفارش‌ها' },
       },
       {
         path: 'orders/:reservationId',

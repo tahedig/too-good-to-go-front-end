@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { env } from '@/config/env'
 import { getCurrentAuth } from '../session'
@@ -16,32 +16,38 @@ export default function RequireRole({
   children: ReactNode
 }) {
   const location = useLocation()
+  const [auth, setAuth] = useState(() => getCurrentAuth())
+
+  useEffect(() => {
+    const sync = () => setAuth(getCurrentAuth())
+    window.addEventListener('auth-session-changed', sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener('auth-session-changed', sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [])
 
   if (import.meta.env.DEV && env.useMockApi) {
     return children
   }
 
-  const auth = getCurrentAuth()
+  const currentAuth = auth
 
-  if (!auth || auth.expired) {
-    const returnTo = encodeURIComponent(
-      location.pathname + location.search,
-    )
+  if (!currentAuth || currentAuth.expired) {
+    const loginPath = '/login'
+    const isIndexRoute = location.pathname === '/admin' || location.pathname === '/vendor'
+    const target = isIndexRoute
+      ? loginPath
+      : `${loginPath}?returnTo=${encodeURIComponent(location.pathname + location.search)}`
 
-    const loginPath = role === 'admin' ? '/admin/login' : '/login'
-
-    return (
-      <Navigate
-        to={`${loginPath}?returnTo=${returnTo}`}
-        replace
-      />
-    )
+    return <Navigate to={target} replace />
   }
 
-  if (auth.role !== role) {
+  if (currentAuth.role !== role) {
     return (
       <Navigate
-        to={HOME_BY_ROLE[auth.role ?? ''] ?? '/'}
+        to={HOME_BY_ROLE[currentAuth.role ?? ''] ?? '/'}
         replace
       />
     )

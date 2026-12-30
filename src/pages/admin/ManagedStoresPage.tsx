@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Store } from 'lucide-react'
+import { Store } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { SearchField } from '@/components/ui/SearchField'
 import { StatCard } from '@/components/ui/StatCard'
+import {
+  AdminErrorCard,
+  AdminFilterPills,
+  AdminPagination,
+  AdminStatusPill,
+} from '@/features/admin/components/AdminUi'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
 import { sanitizeImageUrl } from '@/lib/sanitize'
 import { adminDashboardApi } from '@/features/admin/api/adminDashboardApi'
 import {
@@ -16,7 +23,6 @@ import { formatVendorDate } from '@/features/vendor-approval/constants'
 import { describeError, type DescribedError } from '@/features/vendor-approval/errors'
 import { StateCard } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
-import { toPersianDigits } from '@/lib/digits'
 import { formatNumber } from '@/lib/format'
 
 type StatusFilter = 'all' | 'active' | 'inactive'
@@ -29,19 +35,39 @@ const FILTERS: { value: StatusFilter; label: string; tone: string }[] = [
 
 const PAGE_SIZE = 20
 
-function StoreStatusPill({ active }: { active: boolean }) {
+function StoreStatusPill({
+  active,
+  vendorStatus,
+}: {
+  active: boolean
+  vendorStatus: string
+}) {
+  if (vendorStatus === 'pending') {
+    return (
+      <AdminStatusPill label="در انتظار بررسی" className="bg-warning-subtle text-warning" />
+    )
+  }
+  if (vendorStatus === 'rejected') {
+    return <AdminStatusPill label="ردشده" className="bg-error-subtle text-error" />
+  }
+  if (vendorStatus === 'suspended') {
+    return (
+      <AdminStatusPill
+        label="تعلیق‌شده"
+        className="bg-surface-secondary text-text-secondary"
+      />
+    )
+  }
   return (
-    <span
-      className={`inline-flex h-7 w-full items-center justify-center rounded-sm px-2 text-caption whitespace-nowrap ${
-        active ? 'bg-surface-sage text-success' : 'bg-error-subtle text-error'
-      }`}
-    >
-      {active ? 'فعال' : 'غیرفعال'}
-    </span>
+    <AdminStatusPill
+      label={active ? 'فعال' : 'غیرفعال'}
+      className={active ? 'bg-surface-sage text-success' : 'bg-error-subtle text-error'}
+    />
   )
 }
 
 export default function ManagedStoresPage() {
+  useDocumentTitle('فروشگاه‌ها')
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const rawStatus = searchParams.get('status')
@@ -85,13 +111,11 @@ export default function ManagedStoresPage() {
     [setSearchParams],
   )
 
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'فروشگاه‌ها | ته‌دیگ'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
+  const [prevSearch, setPrevSearch] = useState(search)
+  if (prevSearch !== search) {
+    setPrevSearch(search)
+    setSearchInput(search)
+  }
 
   useEffect(() => {
     if (searchInput.trim() === search) return
@@ -151,7 +175,6 @@ export default function ManagedStoresPage() {
   const error = loading ? null : (result?.error ?? null)
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const hasFilters = statusFilter !== 'all' || Boolean(search)
-  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
 
   const registeredCount = summaryStats?.registeredStores ?? total
   const activeProductsCount =
@@ -201,34 +224,14 @@ export default function ManagedStoresPage() {
         className="bg-surface"
       />
 
-      <div
-        role="group"
-        aria-label="فیلتر وضعیت فروشگاه‌ها"
-        className="grid grid-cols-3 gap-3"
-      >
-        {FILTERS.map((option) => {
-          const selected = option.value === statusFilter
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={selected}
-              onClick={() =>
-                updateParams({ status: option.value === 'all' ? null : option.value, page: null })
-              }
-              className={[
-                'h-9 rounded-md px-3 text-start text-label-md transition-shadow',
-                option.tone,
-                selected
-                  ? 'font-bold shadow-[inset_0_0_0_1.5px_var(--color-primary)]'
-                  : 'opacity-80 hover:opacity-100',
-              ].join(' ')}
-            >
-              {option.label}
-            </button>
-          )
-        })}
-      </div>
+      <AdminFilterPills
+        ariaLabel="فیلتر وضعیت فروشگاه‌ها"
+        value={statusFilter}
+        options={FILTERS}
+        onChange={(nextValue) =>
+          updateParams({ status: nextValue === 'all' ? null : nextValue, page: null })
+        }
+      />
 
       <dl className="grid grid-cols-3 gap-3 lg:gap-4">
         <StatCard label="ثبت‌شده" value={formatNumber(registeredCount)} />
@@ -237,36 +240,11 @@ export default function ManagedStoresPage() {
       </dl>
 
       {error ? (
-        <StateCard
-          tone="error"
+        <AdminErrorCard
           title="فروشگاه‌ها بارگذاری نشد"
-          action={
-            error.unauthorized || error.forbidden ? (
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Link
-                  to={`/admin/login?returnTo=${loginReturnTo}`}
-                  className={linkButtonClass('primary', 'w-full')}
-                >
-                  ورود به پنل مدیریت
-                </Link>
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  size="md"
-                  onClick={() => setReloadCount((c) => c + 1)}
-                >
-                  تلاش دوباره
-                </Button>
-              </div>
-            ) : (
-              <Button fullWidth size="md" onClick={() => setReloadCount((c) => c + 1)}>
-                تلاش دوباره
-              </Button>
-            )
-          }
-        >
-          {error.message}
-        </StateCard>
+          error={error}
+          onRetry={() => setReloadCount((c) => c + 1)}
+        />
       ) : loading && items.length === 0 ? (
         <div role="status" aria-label="در حال بارگذاری" className="flex flex-col gap-3">
           {[0, 1].map((item) => (
@@ -310,7 +288,7 @@ export default function ManagedStoresPage() {
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
                 <div className="flex flex-col gap-3">
-                  <StoreStatusPill active={store.isActive} />
+                  <StoreStatusPill active={store.isActive} vendorStatus={store.vendorStatus} />
 
                   <dl className="flex flex-col gap-3 text-body-md">
                     <div className="flex justify-between gap-4">
@@ -356,20 +334,30 @@ export default function ManagedStoresPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <Button
-                  variant={store.isActive ? 'destructive' : 'primary'}
-                  size="md"
-                  onClick={() => {
-                    setToggleError('')
-                    setBanner(null)
-                    setPendingToggle(store)
-                  }}
-                >
-                  {store.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
-                </Button>
+                {store.vendorStatus === 'approved' ? (
+                  <Button
+                    variant={store.isActive ? 'destructive' : 'primary'}
+                    size="md"
+                    onClick={() => {
+                      setToggleError('')
+                      setBanner(null)
+                      setPendingToggle(store)
+                    }}
+                  >
+                    {store.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+                  </Button>
+                ) : (
+                  <Link
+                    to={`/admin/store-requests/${encodeURIComponent(store.id)}`}
+                    state={{ backTo: location.pathname + location.search }}
+                    className={linkButtonClass('primary', 'w-full')}
+                  >
+                    بررسی درخواست
+                  </Link>
+                )}
                 <Link
                   to={`/admin/stores/${encodeURIComponent(store.id)}`}
-                  state={{ store }}
+                  state={{ store, backTo: location.pathname + location.search }}
                   className={linkButtonClass('outline', 'w-full')}
                 >
                   مشخصات
@@ -378,34 +366,12 @@ export default function ManagedStoresPage() {
             </article>
           ))}
 
-          {totalPages > 1 && (
-            <nav
-              aria-label="صفحه‌بندی"
-              className="flex items-center justify-between gap-3 rounded-lg border border-border-default bg-surface p-4"
-            >
-              <Button
-                variant="tertiary"
-                size="sm"
-                icon={<ChevronRight className="size-6" />}
-                disabled={page <= 1 || loading}
-                onClick={() => updateParams({ page: String(page - 1) })}
-              >
-                قبلی
-              </Button>
-              <span className="text-caption text-text-secondary">
-                صفحهٔ {toPersianDigits(page)} از {toPersianDigits(totalPages)}
-              </span>
-              <Button
-                variant="tertiary"
-                size="sm"
-                disabled={page >= totalPages || loading}
-                onClick={() => updateParams({ page: String(page + 1) })}
-              >
-                بعدی
-                <ChevronLeft className="size-6" />
-              </Button>
-            </nav>
-          )}
+          <AdminPagination
+            page={page}
+            totalPages={totalPages}
+            disabled={loading}
+            onPageChange={(nextPage) => updateParams({ page: String(nextPage) })}
+          />
         </section>
       )}
 
@@ -429,6 +395,7 @@ export default function ManagedStoresPage() {
         }
         cancelLabel="لغو"
         confirmLabel={pendingToggle?.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+        tone={pendingToggle?.isActive ? 'destructive' : 'default'}
         isLoading={toggling}
         error={toggleError}
       />

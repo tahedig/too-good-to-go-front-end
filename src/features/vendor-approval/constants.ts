@@ -53,17 +53,10 @@ export function reasonLabel(type: VendorDecisionType, code: string) {
   return DECISION_REASONS[type].find((reason) => reason.value === code)?.label ?? code
 }
 
-const dateFormat = new Intl.DateTimeFormat('fa-IR', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'Asia/Tehran',
-})
+import { formatAdminDate } from '@/features/admin/utils/adminFormat'
 
 export function formatVendorDate(iso: string | null) {
-  if (!iso) return '—'
-  const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
+  return formatAdminDate(iso)
 }
 
 /** +989120000011 or 09120000011 → 0912 000 0011 */

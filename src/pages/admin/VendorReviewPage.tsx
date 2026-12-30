@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { DetailRow } from '@/features/admin/components/AdminUi'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
 import { describeError } from '@/features/vendor-approval/errors'
 import { toPersianDigits } from '@/lib/digits'
 import { sanitizeImageUrl, sanitizeTelHref } from '@/lib/sanitize'
@@ -49,20 +50,14 @@ const LIST: Record<VendorListMode, { path: string; label: string }> = {
   stores: { path: '/admin/stores', label: 'فروشگاه‌ها' },
 }
 
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 lg:grid lg:grid-cols-2">
-      <dt className="shrink-0 text-caption text-text-secondary">{label}</dt>
-      <dd className="text-end text-label-md lg:text-start">{children}</dd>
-    </div>
-  )
-}
-
 export default function VendorReviewPage({ mode }: { mode: VendorListMode }) {
+  useDocumentTitle(mode === 'requests' ? 'بررسی درخواست' : 'مشخصات فروشگاه')
   const { vendorId = '' } = useParams()
   const location = useLocation()
+  const locState = location.state as { vendor?: Vendor; backTo?: string } | null
   const listLink = LIST[mode]
-  const preview = (location.state as { vendor?: Vendor } | null)?.vendor
+  const backPath = locState?.backTo ?? listLink.path
+  const preview = locState?.vendor
 
   const [reloadCount, setReloadCount] = useState(0)
   const [result, setResult] = useState<{
@@ -148,7 +143,7 @@ export default function VendorReviewPage({ mode }: { mode: VendorListMode }) {
             loadError.unauthorized || loadError.forbidden ? (
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Link
-                  to={`/admin/login?returnTo=${loginReturnTo}`}
+                  to={`/login?returnTo=${loginReturnTo}`}
                   className={linkButtonClass('primary', 'w-full')}
                 >
                   ورود به پنل مدیریت
@@ -170,7 +165,7 @@ export default function VendorReviewPage({ mode }: { mode: VendorListMode }) {
         </StateCard>
         {preview && <VendorSummaryCard vendor={preview} />}
         <BackToListLink
-          to={listLink.path}
+          to={backPath}
           label={mode === 'requests' ? 'بازگشت به درخواست‌ها' : 'بازگشت به فروشگاه‌ها'}
         />
       </div>
@@ -242,7 +237,7 @@ export default function VendorReviewPage({ mode }: { mode: VendorListMode }) {
           <img
             src={sanitizeImageUrl(vendor.imageUrl)}
             alt={`نمای فروشگاه ${vendor.storeName}`}
-            className="aspect-[16/9] w-full rounded-lg object-cover lg:aspect-[6/1]"
+            className="aspect-[16/9] w-full rounded-lg object-cover lg:max-h-72"
           />
         )}
         {vendor.description && <p className="text-body-md">{vendor.description}</p>}

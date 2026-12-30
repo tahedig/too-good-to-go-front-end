@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { SearchField } from '@/components/ui/SearchField'
 import { Select } from '@/components/ui/Select'
 import { StatCard } from '@/components/ui/StatCard'
+import {
+  AdminErrorCard,
+  AdminPagination,
+  AdminStatusPill,
+} from '@/features/admin/components/AdminUi'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
 import {
   adminOffersOrdersApi,
   getOrderStatusMeta,
@@ -14,15 +19,16 @@ import { formatVendorDate } from '@/features/vendor-approval/constants'
 import { describeError, type DescribedError } from '@/features/vendor-approval/errors'
 import { StateCard } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
-import { toPersianDigits } from '@/lib/digits'
 import { formatNumber } from '@/lib/format'
 
 const PAGE_SIZE = 20
 
 export default function AdminOrdersPage() {
+  useDocumentTitle('سفارش‌ها')
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const statusFilter = searchParams.get('status') ?? 'all'
+  const storeIdFilter = searchParams.get('store_id') ?? ''
   const search = searchParams.get('q') ?? ''
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
 
@@ -33,6 +39,12 @@ export default function AdminOrdersPage() {
     data: AdminOrderListResult | null
     error: DescribedError | null
   } | null>(null)
+
+  const [prevSearch, setPrevSearch] = useState(search)
+  if (prevSearch !== search) {
+    setPrevSearch(search)
+    setSearchInput(search)
+  }
 
   const updateParams = useCallback(
     (changes: Record<string, string | null>) => {
@@ -49,24 +61,22 @@ export default function AdminOrdersPage() {
   )
 
   useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'سفارشات | ته‌دیگ'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
-
-  useEffect(() => {
     if (searchInput.trim() === search) return
     const timer = setTimeout(() => updateParams({ q: searchInput.trim() || null, page: null }), 350)
     return () => clearTimeout(timer)
   }, [searchInput, search, updateParams])
 
-  const requestKey = `${statusFilter}|${search}|${page}|${reloadCount}`
+  const requestKey = `${statusFilter}|${storeIdFilter}|${search}|${page}|${reloadCount}`
   useEffect(() => {
     let active = true
     adminOffersOrdersApi
-      .listOrders({ search, status: statusFilter, page, limit: PAGE_SIZE })
+      .listOrders({
+        search,
+        status: statusFilter,
+        store_id: storeIdFilter || undefined,
+        page,
+        limit: PAGE_SIZE,
+      })
       .then((data) => {
         if (active) setResult({ key: requestKey, data, error: null })
       })
@@ -82,19 +92,18 @@ export default function AdminOrdersPage() {
     return () => {
       active = false
     }
-  }, [statusFilter, search, page, requestKey])
+  }, [statusFilter, storeIdFilter, search, page, requestKey])
 
   const loading = result?.key !== requestKey
   const data = result?.data ?? null
   const error = loading ? null : (result?.error ?? null)
   const items = data?.items ?? []
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
-  const hasFilters = statusFilter !== 'all' || Boolean(search)
-  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
+  const hasFilters = statusFilter !== 'all' || Boolean(storeIdFilter) || Boolean(search)
 
   return (
     <div className="mx-auto flex w-full max-w-260 flex-col gap-4">
-      <h1 className="sr-only">سفارشات</h1>
+      <h1 className="sr-only">سفارش‌ها</h1>
 
       <SearchField
         label="جست‌وجوی سفارش"
@@ -107,11 +116,12 @@ export default function AdminOrdersPage() {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select
+          variant="filter"
           label="وضعیت"
           value={statusFilter}
-          onChange={(event) =>
+          onValueChange={(value) =>
             updateParams({
-              status: event.target.value === 'all' ? null : event.target.value,
+              status: value === 'all' ? null : value,
               page: null,
             })
           }
@@ -131,41 +141,19 @@ export default function AdminOrdersPage() {
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <StatCard label="رزروهای فعال" value={formatNumber(data?.summary.activeReservations ?? 0)} />
         <StatCard label="بسته‌های رزروشده" value={formatNumber(data?.summary.reservedPacks ?? 0)} />
-        <StatCard label="ارزش رزروها" value={formatNumber(data?.summary.totalValue ?? 0)} />
+        <StatCard
+          label="ارزش رزروها"
+          value={`${formatNumber(data?.summary.totalValue ?? 0)} تومان`}
+        />
         <StatCard label="تحویل‌شده امروز" value={formatNumber(data?.summary.deliveredToday ?? 0)} />
       </dl>
 
       {error ? (
-        <StateCard
-          tone="error"
-          title="سفارشات بارگذاری نشد"
-          action={
-            error.unauthorized || error.forbidden ? (
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Link
-                  to={`/admin/login?returnTo=${loginReturnTo}`}
-                  className={linkButtonClass('primary', 'w-full')}
-                >
-                  ورود به پنل مدیریت
-                </Link>
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  size="md"
-                  onClick={() => setReloadCount((c) => c + 1)}
-                >
-                  تلاش دوباره
-                </Button>
-              </div>
-            ) : (
-              <Button fullWidth size="md" onClick={() => setReloadCount((c) => c + 1)}>
-                تلاش دوباره
-              </Button>
-            )
-          }
-        >
-          {error.message}
-        </StateCard>
+        <AdminErrorCard
+          title="سفارش‌ها بارگذاری نشد"
+          error={error}
+          onRetry={() => setReloadCount((c) => c + 1)}
+        />
       ) : loading && items.length === 0 ? (
         <div role="status" aria-label="در حال بارگذاری" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {[0, 1].map((item) => (
@@ -186,7 +174,7 @@ export default function AdminOrdersPage() {
                 size="md"
                 onClick={() => {
                   setSearchInput('')
-                  updateParams({ status: null, q: null, page: null })
+                  updateParams({ status: null, store_id: null, q: null, page: null })
                 }}
               >
                 پاک کردن فیلترها
@@ -195,7 +183,7 @@ export default function AdminOrdersPage() {
           }
         >
           {hasFilters
-            ? 'برای مشاهدهٔ همهٔ سفارشات، فیلترها را پاک کنید.'
+            ? 'برای مشاهدهٔ همهٔ سفارش‌ها، فیلترها را پاک کنید.'
             : 'هنوز سفارشی ثبت نشده است.'}
         </StateCard>
       ) : (
@@ -210,11 +198,7 @@ export default function AdminOrdersPage() {
                 >
                   <h2 className="text-title-md text-primary">{order.customerName}</h2>
 
-                  <span
-                    className={`inline-flex h-7 w-full items-center justify-center rounded-sm px-2 text-caption ${badge.className}`}
-                  >
-                    {badge.label}
-                  </span>
+                  <AdminStatusPill label={badge.label} className={badge.className} />
 
                   <dl className="flex flex-col gap-3">
                     <div className="flex justify-between gap-4">
@@ -243,6 +227,7 @@ export default function AdminOrdersPage() {
 
                   <Link
                     to={`/admin/orders/${encodeURIComponent(order.id)}`}
+                    state={{ backTo: location.pathname + location.search }}
                     className={linkButtonClass('outline', 'w-full')}
                   >
                     جزئیات
@@ -252,34 +237,12 @@ export default function AdminOrdersPage() {
             })}
           </div>
 
-          {totalPages > 1 && (
-            <nav
-              aria-label="صفحه‌بندی"
-              className="flex items-center justify-between gap-3 rounded-lg border border-border-default bg-surface p-4"
-            >
-              <Button
-                variant="tertiary"
-                size="sm"
-                icon={<ChevronRight className="size-6" />}
-                disabled={page <= 1 || loading}
-                onClick={() => updateParams({ page: String(page - 1) })}
-              >
-                قبلی
-              </Button>
-              <span className="text-caption text-text-secondary">
-                صفحهٔ {toPersianDigits(page)} از {toPersianDigits(totalPages)}
-              </span>
-              <Button
-                variant="tertiary"
-                size="sm"
-                disabled={page >= totalPages || loading}
-                onClick={() => updateParams({ page: String(page + 1) })}
-              >
-                بعدی
-                <ChevronLeft className="size-6" />
-              </Button>
-            </nav>
-          )}
+          <AdminPagination
+            page={page}
+            totalPages={totalPages}
+            disabled={loading}
+            onPageChange={(nextPage) => updateParams({ page: String(nextPage) })}
+          />
         </div>
       )}
     </div>

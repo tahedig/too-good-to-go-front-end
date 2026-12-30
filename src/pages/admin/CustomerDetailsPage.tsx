@@ -1,8 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { Button } from '@/components/ui/Button'
+import { InlineAlert } from '@/components/ui/InlineAlert'
 import { SearchField } from '@/components/ui/SearchField'
 import { Select } from '@/components/ui/Select'
+import {
+  AdminErrorCard,
+  AdminStatusPill,
+  DetailRow,
+} from '@/features/admin/components/AdminUi'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
+import { getCustomerStatusMeta } from '@/features/admin/utils/adminLabels'
 import {
   adminCustomersApi,
   type AdminCustomerDetail,
@@ -13,39 +20,24 @@ import {
 } from '@/features/admin/api/adminOffersOrdersApi'
 import { formatVendorDate } from '@/features/vendor-approval/constants'
 import { describeError, type DescribedError } from '@/features/vendor-approval/errors'
-import { BackToListLink, StateCard } from '@/features/vendor-approval/components/VendorUi'
+import { BackToListLink } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
 import { toPersianDigits } from '@/lib/digits'
 import { formatNumber } from '@/lib/format'
 
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4">
-      <dt className="shrink-0 text-caption text-text-secondary">{label}</dt>
-      <dd className="text-end text-label-md text-primary">{children}</dd>
-    </div>
-  )
-}
-
 export default function AdminCustomerDetailsPage() {
+  useDocumentTitle('مشخصات مشتری')
   const { customerId = '' } = useParams()
   const location = useLocation()
-  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
+  const backTo = (location.state as { backTo?: string } | null)?.backTo ?? '/admin/customers'
 
   const [reloadCount, setReloadCount] = useState(0)
   const [customer, setCustomer] = useState<AdminCustomerDetail | null>(null)
   const [loadError, setLoadError] = useState<DescribedError | null>(null)
   const [orders, setOrders] = useState<AdminOrderSummaryItem[]>([])
+  const [ordersError, setOrdersError] = useState('')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
-
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'مشخصات مشتری | ته‌دیگ'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
 
   useEffect(() => {
     if (!customerId) return
@@ -73,10 +65,14 @@ export default function AdminCustomerDetailsPage() {
       adminCustomersApi
         .getCustomerOrders(customerId, { search, status: statusFilter })
         .then((res) => {
-          if (active) setOrders(res.items)
+          if (!active) return
+          setOrdersError('')
+          setOrders(res.items)
         })
-        .catch(() => {
-          if (active) setOrders([])
+        .catch((caught) => {
+          if (!active) return
+          setOrders([])
+          setOrdersError(describeError(caught, 'بارگذاری تاریخچهٔ سفارش‌ها انجام نشد.').message)
         })
     }, 250)
     return () => {
@@ -88,49 +84,16 @@ export default function AdminCustomerDetailsPage() {
   if (loadError && !customer) {
     return (
       <div className="mx-auto flex w-full max-w-160 flex-col gap-4">
-        <StateCard
-          tone="error"
+        <AdminErrorCard
           title={loadError.notFound ? 'مشتری پیدا نشد' : 'اطلاعات مشتری بارگذاری نشد'}
-          action={
-            loadError.unauthorized || loadError.forbidden ? (
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Link
-                  to={`/admin/login?returnTo=${loginReturnTo}`}
-                  className={linkButtonClass('primary', 'w-full')}
-                >
-                  ورود به پنل مدیریت
-                </Link>
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  size="md"
-                  onClick={() => {
-                    setLoadError(null)
-                    setReloadCount((c) => c + 1)
-                  }}
-                >
-                  تلاش دوباره
-                </Button>
-              </div>
-            ) : (
-              !loadError.notFound && (
-                <Button
-                  fullWidth
-                  size="md"
-                  onClick={() => {
-                    setLoadError(null)
-                    setReloadCount((c) => c + 1)
-                  }}
-                >
-                  تلاش دوباره
-                </Button>
-              )
-            )
-          }
-        >
-          {loadError.message}
-        </StateCard>
-        <BackToListLink to="/admin/customers" label="بازگشت به مشتریان" />
+          error={loadError}
+          hideRetryOnNotFound
+          onRetry={() => {
+            setLoadError(null)
+            setReloadCount((c) => c + 1)
+          }}
+        />
+        <BackToListLink to={backTo} label="بازگشت به مشتریان" />
       </div>
     )
   }
@@ -144,26 +107,38 @@ export default function AdminCustomerDetailsPage() {
     )
   }
 
+  const statusMeta = getCustomerStatusMeta(customer.status, customer.isActive)
+
   return (
     <div className="mx-auto flex w-full max-w-260 flex-col gap-4">
       <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 lg:p-5">
-        <h1 className="text-title-md text-primary">{customer.name}</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-title-md text-primary">{customer.name}</h1>
+          <AdminStatusPill label={statusMeta.label} className={statusMeta.className} fullWidth={false} />
+        </div>
         <dl className="flex flex-col gap-3">
           <DetailRow label="شماره تلفن">
             <span dir="ltr">{toPersianDigits(customer.phone)}</span>
           </DetailRow>
           <DetailRow label="تاریخ ثبت‌نام">{customer.registeredAt}</DetailRow>
-          <DetailRow label="وضعیت حساب">{customer.isActive ? 'فعال' : 'غیرفعال'}</DetailRow>
+          {customer.lastLoginAt && (
+            <DetailRow label="آخرین ورود">{customer.lastLoginAt}</DetailRow>
+          )}
           <DetailRow label="کل سفارش‌ها">{formatNumber(customer.orderCount)}</DetailRow>
+          <DetailRow label="تحویل‌شده">{formatNumber(customer.completedCount)}</DetailRow>
+          <DetailRow label="لغوشده">{formatNumber(customer.cancelledCount)}</DetailRow>
           <DetailRow label="مجموع خرید">{formatNumber(customer.totalSpent)} تومان</DetailRow>
           {customer.noShowCount > 0 && (
             <DetailRow label="عدم مراجعه">{formatNumber(customer.noShowCount)}</DetailRow>
+          )}
+          {customer.penaltyUntil && (
+            <DetailRow label="محدودیت تا">{customer.penaltyUntil}</DetailRow>
           )}
         </dl>
       </section>
 
       <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 lg:p-5">
-        <h2 className="text-title-md text-primary">تاریخچهٔ سفارشات</h2>
+        <h2 className="text-title-md text-primary">تاریخچهٔ سفارش‌ها</h2>
 
         <SearchField
           label="جست‌وجوی سفارش"
@@ -175,9 +150,10 @@ export default function AdminCustomerDetailsPage() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Select
+            variant="filter"
             label="وضعیت"
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onValueChange={(value) => setStatusFilter(value)}
             options={[
               { value: 'all', label: 'همه' },
               { value: 'pending_payment', label: 'در انتظار پرداخت' },
@@ -185,11 +161,15 @@ export default function AdminCustomerDetailsPage() {
               { value: 'ready', label: 'آماده تحویل' },
               { value: 'completed', label: 'تحویل‌شده' },
               { value: 'cancelled', label: 'لغوشده' },
+              { value: 'expired', label: 'منقضی‌شده' },
+              { value: 'no_show', label: 'عدم مراجعه' },
             ]}
           />
         </div>
 
-        {orders.length === 0 ? (
+        {ordersError ? (
+          <InlineAlert tone="error">{ordersError}</InlineAlert>
+        ) : orders.length === 0 ? (
           <p className="text-body-md text-text-secondary">سفارشی ثبت نشده است.</p>
         ) : (
           <div className="flex flex-col gap-4">
@@ -213,6 +193,7 @@ export default function AdminCustomerDetailsPage() {
                   </dl>
                   <Link
                     to={`/admin/orders/${encodeURIComponent(order.id)}`}
+                    state={{ backTo: location.pathname }}
                     className={linkButtonClass('outline', 'w-full')}
                   >
                     جزئیات
@@ -224,7 +205,7 @@ export default function AdminCustomerDetailsPage() {
         )}
       </section>
 
-      <BackToListLink to="/admin/customers" label="بازگشت به مشتریان" />
+      <BackToListLink to={backTo} label="بازگشت به مشتریان" />
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { apiRequest } from '@/lib/api/client'
+import { buildAdminQuery } from '@/features/admin/utils/adminFormat'
 
 export type AdminVendorStatus = 'pending' | 'approved' | 'rejected' | 'suspended'
 
@@ -56,13 +57,12 @@ export type AdminVendorDecisionPayload = {
 }
 
 function buildVendorQueryString(params: AdminVendorListParams = {}): string {
-  const searchParams = new URLSearchParams()
-  if (params.status) searchParams.set('status', params.status)
-  if (params.search) searchParams.set('search', params.search)
-  if (params.page) searchParams.set('page', String(params.page))
-  if (params.pageSize) searchParams.set('page_size', String(params.pageSize))
-  const serialized = searchParams.toString()
-  return serialized ? `?${serialized}` : ''
+  return buildAdminQuery({
+    status: params.status,
+    search: params.search,
+    page: params.page,
+    page_size: params.pageSize,
+  })
 }
 
 // Matches tahedig/too-good-to-go-back-end internal/presentation/handler/vendor_approval_handler.go

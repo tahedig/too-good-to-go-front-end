@@ -118,38 +118,36 @@ export const adminAuthApi = {
       role,
     }
 
-    tokenStorage.setToken(accessToken)
-    if (typeof sessionStorage !== 'undefined') {
-      try {
-        sessionStorage.setItem(
-          'auth_session',
-          JSON.stringify({
-            accessToken,
-            user,
-          }),
-        )
-      } catch {
-        // Ignore storage errors in restricted environments.
+    const isAdmin = role === 'admin'
+    if (isAdmin) {
+      tokenStorage.setToken(accessToken)
+      if (typeof sessionStorage !== 'undefined') {
+        try {
+          sessionStorage.setItem(
+            'auth_session',
+            JSON.stringify({
+              accessToken,
+              user,
+            }),
+          )
+        } catch {
+          // Ignore storage errors in restricted environments.
+        }
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('auth-session-changed'))
       }
     }
 
     return {
       accessToken,
       user,
-      isAdmin: role === 'admin',
+      isAdmin,
     }
   },
 
   async getMe(): Promise<{ userId: string; role: string }> {
     const raw = await apiRequest<RawMeDto>('/auth/me')
-    return {
-      userId: raw.user_id ?? raw.userId ?? '',
-      role: (raw.role ?? '').trim().toLowerCase(),
-    }
-  },
-
-  async verifyAdminAccess(): Promise<{ userId: string; role: string }> {
-    const raw = await apiRequest<RawMeDto>('/test/admin')
     return {
       userId: raw.user_id ?? raw.userId ?? '',
       role: (raw.role ?? '').trim().toLowerCase(),
@@ -182,11 +180,15 @@ export const adminAuthApi = {
 
   logout(): void {
     tokenStorage.clearToken()
-    if (typeof sessionStorage === 'undefined') return
-    try {
-      sessionStorage.removeItem('auth_session')
-    } catch {
-      // Ignore storage errors in restricted environments.
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        sessionStorage.removeItem('auth_session')
+      } catch {
+        // Ignore storage errors in restricted environments.
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('auth-session-changed'))
     }
   },
 }

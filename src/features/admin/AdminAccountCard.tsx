@@ -5,9 +5,9 @@ import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Input } from '@/components/ui/Input'
 import { AccountPreferences } from '@/features/theme/AccountPreferences'
 import { adminAuthApi } from '@/features/auth/api/adminAuthApi'
+import { describeError } from '@/features/vendor-approval/errors'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
 import { toPersianDigits } from '@/lib/digits'
-import { ApiError } from '@/lib/api/client'
 import { adminProfileApi, type AdminProfile } from './api/adminProfileApi'
 
 export function AdminAccountCard() {
@@ -36,7 +36,7 @@ export function AdminAccountCard() {
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setLoadError(error instanceof ApiError ? error.message : 'دریافت مشخصات حساب ناموفق بود.')
+          setLoadError(describeError(error, 'دریافت مشخصات حساب ناموفق بود.').message)
         }
       })
     return () => controller.abort()
@@ -60,7 +60,7 @@ export function AdminAccountCard() {
       setSaved(true)
     } catch (error) {
       if (!signal.aborted) {
-        setSaveError(error instanceof ApiError ? error.message : 'ذخیرهٔ نام مدیر ناموفق بود.')
+        setSaveError(describeError(error, 'ذخیرهٔ نام مدیر ناموفق بود.').message)
       }
     } finally {
       savingRef.current = false
@@ -132,7 +132,7 @@ export function AdminAccountCard() {
         fullWidth
         onClick={() => {
           adminAuthApi.logout()
-          void navigate('/admin/login', { replace: true })
+          void navigate('/login', { replace: true })
         }}
       >
         خروج از حساب
