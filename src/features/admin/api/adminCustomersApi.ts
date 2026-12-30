@@ -1,5 +1,5 @@
 import { apiRequest } from '@/lib/api/client'
-import { formatVendorDate } from '@/features/vendor-approval/constants'
+import { buildAdminQuery, formatAdminDate, formatAdminDateTime } from '@/features/admin/utils/adminFormat'
 import {
   normalizeOrderListResponse,
   type AdminOrderListResult,
@@ -47,23 +47,20 @@ export type AdminCustomerDetail = {
   totalSpent: number
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
-  const sp = new URLSearchParams()
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && String(v).trim() !== '') sp.set(k, String(v).trim())
-  })
-  const qs = sp.toString()
-  return qs ? `?${qs}` : ''
-}
-
 export const adminCustomersApi = {
   async listCustomers(
     params: { search?: string; status?: string; page?: number; limit?: number } = {},
   ): Promise<AdminCustomerListResult> {
+    const normalizedStatus =
+      params.status === 'all'
+        ? undefined
+        : params.status === 'inactive'
+          ? 'suspended'
+          : params.status
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/customers${buildQuery({
+      `/admin/customers${buildAdminQuery({
         search: params.search,
-        status: params.status === 'all' ? undefined : params.status,
+        status: normalizedStatus,
         page: params.page ?? 1,
         limit: params.limit ?? 20,
       })}`,
@@ -80,7 +77,7 @@ export const adminCustomersApi = {
             name: String(rec.name ?? 'مشتری'),
             phone: String(rec.phone ?? ''),
             status,
-            registeredAt: reg ? formatVendorDate(reg) : '—',
+            registeredAt: formatAdminDate(reg),
             isActive,
             activeReservationsCount: Number(rec.active_reservations_count ?? 0),
             reservationValue: Number(rec.reservation_value ?? 0),
@@ -117,12 +114,12 @@ export const adminCustomersApi = {
       avatarUrl: typeof raw?.avatar_url === 'string' ? raw.avatar_url : null,
       status,
       isActive: status === 'active',
-      registeredAt: reg ? formatVendorDate(reg) : '—',
+      registeredAt: formatAdminDate(reg),
       lastLoginAt:
-        typeof raw?.last_login_at === 'string' ? formatVendorDate(raw.last_login_at) : null,
+        typeof raw?.last_login_at === 'string' ? formatAdminDateTime(raw.last_login_at) : null,
       noShowCount: Number(raw?.no_show_count ?? 0),
       penaltyUntil:
-        typeof raw?.penalty_until === 'string' ? formatVendorDate(raw.penalty_until) : null,
+        typeof raw?.penalty_until === 'string' ? formatAdminDateTime(raw.penalty_until) : null,
       orderCount: Number(raw?.order_count ?? 0),
       completedCount: Number(raw?.completed_count ?? 0),
       cancelledCount: Number(raw?.cancelled_count ?? 0),
@@ -135,7 +132,7 @@ export const adminCustomersApi = {
     params: { search?: string; status?: string; page?: number; limit?: number } = {},
   ): Promise<AdminOrderListResult> {
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/customers/${encodeURIComponent(customerId)}/orders${buildQuery({
+      `/admin/customers/${encodeURIComponent(customerId)}/orders${buildAdminQuery({
         search: params.search,
         status: params.status === 'all' ? undefined : params.status,
         page: params.page ?? 1,

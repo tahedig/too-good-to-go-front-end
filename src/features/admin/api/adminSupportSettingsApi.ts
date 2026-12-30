@@ -1,5 +1,5 @@
 import { apiRequest } from '@/lib/api/client'
-import { formatVendorDate } from '@/features/vendor-approval/constants'
+import { buildAdminQuery, formatAdminDateTime } from '@/features/admin/utils/adminFormat'
 
 export type SupportTicketStatus = 'open' | 'in_progress' | 'resolved'
 
@@ -21,13 +21,6 @@ export type AdminSupportTicket = {
   messages: AdminSupportMessage[]
 }
 
-export type AdminPlatformSettings = {
-  supportPhone: string
-  cancelWindowHours: number
-  maintenanceMode: boolean
-  updatedAt?: string
-}
-
 export type AdminActivityLogItem = {
   id: string
   adminPublicId: string
@@ -41,13 +34,18 @@ export type AdminActivityLogItem = {
   createdAt: string
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
-  const sp = new URLSearchParams()
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && String(v).trim() !== '') sp.set(k, String(v).trim())
-  })
-  const qs = sp.toString()
-  return qs ? `?${qs}` : ''
+export type AdminSupportSummary = {
+  open: number
+  inProgress: number
+  resolved: number
+}
+
+export type AdminSupportListResult = {
+  items: AdminSupportTicket[]
+  total: number
+  page: number
+  limit: number
+  summary: AdminSupportSummary
 }
 
 function normalizeTicket(raw: Record<string, unknown>): AdminSupportTicket {
@@ -64,7 +62,7 @@ function normalizeTicket(raw: Record<string, unknown>): AdminSupportTicket {
           authorName: String(rec.author_name ?? 'کاربر'),
           authorType: String(rec.author_type ?? ''),
           body: String(rec.body ?? ''),
-          createdAt: mDate ? formatVendorDate(mDate) : '—',
+          createdAt: formatAdminDateTime(mDate),
         }
       })
     : []
@@ -75,8 +73,8 @@ function normalizeTicket(raw: Record<string, unknown>): AdminSupportTicket {
     subject: String(raw.subject ?? ''),
     body: String(raw.body ?? ''),
     status,
-    createdAt: created ? formatVendorDate(created) : '—',
-    updatedAt: updated ? formatVendorDate(updated) : '—',
+    createdAt: formatAdminDateTime(created),
+    updatedAt: formatAdminDateTime(updated),
     messages,
   }
 }
@@ -84,19 +82,36 @@ function normalizeTicket(raw: Record<string, unknown>): AdminSupportTicket {
 export const adminSupportSettingsApi = {
   async listTickets(
     params: { search?: string; status?: string; page?: number; limit?: number } = {},
-  ): Promise<{ items: AdminSupportTicket[]; total: number }> {
+  ): Promise<AdminSupportListResult> {
+    const page = params.page ?? 1
+    const limit = params.limit ?? 20
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/support/tickets${buildQuery({
+      `/admin/support/tickets${buildAdminQuery({
         search: params.search,
         status: params.status === 'all' ? undefined : params.status,
-        page: params.page ?? 1,
-        limit: params.limit ?? 20,
+        page,
+        limit,
       })}`,
     )
     const items = Array.isArray(raw?.items)
       ? raw.items.map((item) => normalizeTicket((item ?? {}) as Record<string, unknown>))
       : []
-    return { items, total: Number(raw?.total ?? items.length) }
+    const summaryRaw = (raw?.summary ?? {}) as Record<string, unknown>
+    return {
+      items,
+      total: Number(raw?.total ?? items.length),
+      page: Number(raw?.page ?? page),
+      limit: Number(raw?.limit ?? limit),
+      summary: {
+        open: Number(summaryRaw.open ?? items.filter((t) => t.status === 'open').length),
+        inProgress: Number(
+          summaryRaw.in_progress ?? items.filter((t) => t.status === 'in_progress').length,
+        ),
+        resolved: Number(
+          summaryRaw.resolved ?? items.filter((t) => t.status === 'resolved').length,
+        ),
+      },
+    }
   },
 
   async getTicket(ticketId: string): Promise<AdminSupportTicket> {
@@ -120,38 +135,11 @@ export const adminSupportSettingsApi = {
     return normalizeTicket(raw ?? {})
   },
 
-  async getSettings(): Promise<AdminPlatformSettings> {
-    const raw = await apiRequest<Record<string, unknown>>('/admin/settings')
-    return {
-      supportPhone: String(raw?.support_phone ?? ''),
-      cancelWindowHours: Number(raw?.cancel_window_hours ?? 2),
-      maintenanceMode: Boolean(raw?.maintenance_mode),
-      updatedAt: typeof raw?.updated_at === 'string' ? raw.updated_at : undefined,
-    }
-  },
-
-  async updateSettings(payload: {
-    support_phone: string
-    cancel_window_hours: number
-    maintenance_mode: boolean
-  }): Promise<AdminPlatformSettings> {
-    const raw = await apiRequest<Record<string, unknown>>('/admin/settings', {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    })
-    return {
-      supportPhone: String(raw?.support_phone ?? payload.support_phone),
-      cancelWindowHours: Number(raw?.cancel_window_hours ?? payload.cancel_window_hours),
-      maintenanceMode: Boolean(raw?.maintenance_mode ?? payload.maintenance_mode),
-      updatedAt: typeof raw?.updated_at === 'string' ? raw.updated_at : undefined,
-    }
-  },
-
   async listActivity(
     params: { search?: string; page?: number; limit?: number } = {},
   ): Promise<{ items: AdminActivityLogItem[]; total: number }> {
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/activity${buildQuery({
+      `/admin/activity${buildAdminQuery({
         search: params.search,
         page: params.page ?? 1,
         limit: params.limit ?? 20,
@@ -176,7 +164,7 @@ export const adminSupportSettingsApi = {
                   : '',
             ip: String(rec.ip ?? ''),
             requestId: String(rec.request_id ?? ''),
-            createdAt: created ? formatVendorDate(created) : '—',
+            createdAt: formatAdminDateTime(created),
           }
         })
       : []

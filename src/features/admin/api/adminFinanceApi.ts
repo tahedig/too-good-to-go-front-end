@@ -1,5 +1,10 @@
 import { apiRequest } from '@/lib/api/client'
-import { formatVendorDate } from '@/features/vendor-approval/constants'
+import {
+  buildAdminQuery,
+  formatAdminDate,
+  formatAdminDateRange,
+  formatAdminDateTime,
+} from '@/features/admin/utils/adminFormat'
 
 export type FinancePeriod = 'week' | 'month' | 'quarter'
 
@@ -12,11 +17,17 @@ export type AdminFinanceOverview = {
   completedOrders: number
   activeSubscriptions: number
   period: string
+  periodStart: string | null
+  periodEnd: string | null
+  periodRangeLabel: string
   dailyRevenue: { date: string; grossSales: number; commission: number }[]
 }
 
 export type AdminFinanceReports = {
   period: string
+  periodStart: string | null
+  periodEnd: string | null
+  periodRangeLabel: string
   grossSales: number
   platformCommission: number
   refunds: number
@@ -100,22 +111,13 @@ export type AdminSettlementItem = {
   createdAt: string
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
-  const sp = new URLSearchParams()
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && String(v).trim() !== '') sp.set(k, String(v).trim())
-  })
-  const qs = sp.toString()
-  return qs ? `?${qs}` : ''
-}
-
 function normalizeDailyRevenue(raw: unknown): { date: string; grossSales: number; commission: number }[] {
   if (!Array.isArray(raw)) return []
   return raw.map((entry) => {
     const rec = (entry ?? {}) as Record<string, unknown>
     const rawDate = String(rec.date ?? '')
     return {
-      date: rawDate ? formatVendorDate(rawDate) : '—',
+      date: formatAdminDate(rawDate),
       grossSales: Number(rec.gross_sales ?? 0),
       commission: Number(rec.commission ?? 0),
     }
@@ -148,15 +150,17 @@ function normalizeSettlement(raw: Record<string, unknown>): AdminSettlementItem 
     iban: String(raw.iban ?? '—'),
     bankReference: typeof raw.bank_reference === 'string' ? raw.bank_reference : null,
     rejectionReason: typeof raw.rejection_reason === 'string' ? raw.rejection_reason : null,
-    createdAt: created ? formatVendorDate(created) : '—',
+    createdAt: formatAdminDateTime(created),
   }
 }
 
 export const adminFinanceApi = {
   async getOverview(period: FinancePeriod = 'month'): Promise<AdminFinanceOverview> {
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/finance/overview${buildQuery({ period })}`,
+      `/admin/finance/overview${buildAdminQuery({ period })}`,
     )
+    const periodStart = typeof raw?.period_start === 'string' ? raw.period_start : null
+    const periodEnd = typeof raw?.period_end === 'string' ? raw.period_end : null
     return {
       grossRevenue: Number(raw?.gross_revenue ?? 0),
       platformCommission: Number(raw?.platform_commission ?? 0),
@@ -166,16 +170,24 @@ export const adminFinanceApi = {
       completedOrders: Number(raw?.completed_orders ?? 0),
       activeSubscriptions: Number(raw?.active_subscriptions ?? 0),
       period: String(raw?.period ?? period),
+      periodStart,
+      periodEnd,
+      periodRangeLabel: formatAdminDateRange(periodStart, periodEnd),
       dailyRevenue: normalizeDailyRevenue(raw?.daily_revenue),
     }
   },
 
   async getReports(period: FinancePeriod = 'month'): Promise<AdminFinanceReports> {
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/finance/reports${buildQuery({ period })}`,
+      `/admin/finance/reports${buildAdminQuery({ period })}`,
     )
+    const periodStart = typeof raw?.period_start === 'string' ? raw.period_start : null
+    const periodEnd = typeof raw?.period_end === 'string' ? raw.period_end : null
     return {
       period: String(raw?.period ?? period),
+      periodStart,
+      periodEnd,
+      periodRangeLabel: formatAdminDateRange(periodStart, periodEnd),
       grossSales: Number(raw?.gross_sales ?? 0),
       platformCommission: Number(raw?.platform_commission ?? 0),
       refunds: Number(raw?.refunds ?? 0),
@@ -258,7 +270,7 @@ export const adminFinanceApi = {
     params: { search?: string; status?: string; page?: number; limit?: number } = {},
   ): Promise<{ items: AdminSubscriptionItem[]; total: number }> {
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/finance/subscriptions${buildQuery({
+      `/admin/finance/subscriptions${buildAdminQuery({
         search: params.search,
         status: params.status === 'all' ? undefined : params.status,
         page: params.page ?? 1,
@@ -275,8 +287,8 @@ export const adminFinanceApi = {
             planName: String(rec.plan_name ?? '—'),
             status: String(rec.status ?? 'active'),
             pricePaid: Number(rec.price_paid ?? 0),
-            startsAt: typeof rec.starts_at === 'string' ? formatVendorDate(rec.starts_at) : '—',
-            endsAt: typeof rec.ends_at === 'string' ? formatVendorDate(rec.ends_at) : '—',
+            startsAt: typeof rec.starts_at === 'string' ? formatAdminDate(rec.starts_at) : '—',
+            endsAt: typeof rec.ends_at === 'string' ? formatAdminDate(rec.ends_at) : '—',
             reviewNote: typeof rec.review_note === 'string' ? rec.review_note : null,
           }
         })
@@ -296,8 +308,8 @@ export const adminFinanceApi = {
       planName: String(rec?.plan_name ?? '—'),
       status: String(rec?.status ?? 'active'),
       pricePaid: Number(rec?.price_paid ?? 0),
-      startsAt: typeof rec?.starts_at === 'string' ? formatVendorDate(rec.starts_at) : '—',
-      endsAt: typeof rec?.ends_at === 'string' ? formatVendorDate(rec.ends_at) : '—',
+      startsAt: typeof rec?.starts_at === 'string' ? formatAdminDate(rec.starts_at) : '—',
+      endsAt: typeof rec?.ends_at === 'string' ? formatAdminDate(rec.ends_at) : '—',
       reviewNote: typeof rec?.review_note === 'string' ? rec.review_note : null,
     }
   },
@@ -306,7 +318,7 @@ export const adminFinanceApi = {
     params: { search?: string; page?: number; limit?: number } = {},
   ): Promise<{ items: AdminTransactionItem[]; total: number }> {
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/finance/transactions${buildQuery({
+      `/admin/finance/transactions${buildAdminQuery({
         search: params.search,
         page: params.page ?? 1,
         limit: params.limit ?? 20,
@@ -329,7 +341,7 @@ export const adminFinanceApi = {
             totalAmount: Number(rec.total_amount ?? rec.amount ?? 0),
             commissionAmount: Number(rec.commission_amount ?? 0),
             vendorPayout: Number(rec.vendor_payout ?? 0),
-            completedAt: completed ? formatVendorDate(completed) : '—',
+            completedAt: formatAdminDateTime(completed),
           }
         })
       : []
@@ -340,7 +352,7 @@ export const adminFinanceApi = {
     params: { status?: string; search?: string; page?: number; limit?: number } = {},
   ): Promise<{ items: AdminSettlementItem[]; total: number }> {
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/finance/settlements${buildQuery({
+      `/admin/finance/settlements${buildAdminQuery({
         status: params.status === 'all' ? undefined : params.status,
         search: params.search,
         page: params.page ?? 1,

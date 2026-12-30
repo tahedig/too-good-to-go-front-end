@@ -4,7 +4,10 @@ import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { Modal } from '@/components/ui/Modal'
 import { Select } from '@/components/ui/Select'
+import { TextArea } from '@/components/ui/TextArea'
+import { formatAdminDate, formatAdminDateTime } from '@/features/admin/utils/adminFormat'
 import { ApiError } from '@/lib/api/client'
+import { toPersianDigits } from '@/lib/digits'
 import {
   adminCommentReportsApi,
   type AdminCommentReport,
@@ -116,17 +119,15 @@ function ReportReview({
             </label>
           </div>
         )}
-        <label htmlFor={`${fieldId}-note`} className="text-sm font-semibold">
-          یادداشت بررسی
-        </label>
-        <textarea
+        <TextArea
           id={`${fieldId}-note`}
+          label="یادداشت بررسی"
           required
           maxLength={2000}
+          rows={4}
           readOnly={saving}
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          className="min-h-24 rounded-md border border-border-default bg-background p-3 text-sm"
         />
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
         {invalidNote && (
@@ -202,10 +203,10 @@ export function CommentReports() {
     <section
       id="comment-reports"
       aria-labelledby={titleId}
-      className="scroll-mt-20 space-y-3 rounded-[16px] border border-[#E1DBD0] bg-surface p-4 dark:border-border-default"
+      className="scroll-mt-20 space-y-3 rounded-[16px] border border-border-default bg-surface p-4"
     >
       <h2 id={titleId} className="text-base font-semibold">
-        مدیریت دیدگاه‌ها و گزارشات
+        مدیریت دیدگاه‌ها و گزارش‌ها
       </h2>
       <p className="text-xs leading-5 text-text-secondary">
         گزارش‌های دیدگاه‌های تمام فروشگاه‌ها را بررسی کنید.
@@ -253,10 +254,12 @@ export function CommentReports() {
         current.items.map((report) => (
           <article
             key={report.id}
-            className="space-y-2 rounded-[10px] border border-[#E1DBD0] bg-[#EEE8DD] p-3 text-sm dark:border-border-default dark:bg-surface-secondary"
+            className="space-y-2 rounded-[10px] border border-border-default bg-surface-secondary p-3 text-sm"
           >
             <header className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-semibold">گزارش {report.id}</h3>
+              <h3 className="font-semibold">
+                گزارش دیدگاه · {toPersianDigits(report.id.slice(0, 8))}
+              </h3>
               <span
                 className={`rounded-full px-2 py-1 text-xs ${statuses[report.status].className}`}
               >
@@ -265,7 +268,7 @@ export function CommentReports() {
             </header>
             <p className="text-xs text-text-secondary">
               نویسنده · {report.comment_author_display_name || 'مشتری'} ·{' '}
-              {new Date(report.created_at).toLocaleDateString('fa-IR')}
+              {formatAdminDate(report.created_at)}
             </p>
             <p className="text-xs text-text-secondary">
               گزارش‌دهنده · {report.reporter_display_name || 'کاربر'}
@@ -273,6 +276,7 @@ export function CommentReports() {
             <Link
               className="text-xs underline underline-offset-4"
               to={`/admin/stores/${encodeURIComponent(report.store_id)}`}
+              state={{ backTo: '/admin/support#comment-reports' }}
             >
               فروشگاه · {report.store_name}
             </Link>
@@ -297,7 +301,7 @@ export function CommentReports() {
             )}
             {report.reviewed_at && (
               <p className="text-xs text-text-secondary">
-                تاریخ بررسی · {new Date(report.reviewed_at).toLocaleString('fa-IR')}
+                تاریخ بررسی · {formatAdminDateTime(report.reviewed_at)}
               </p>
             )}
             {report.status === 'pending' && (

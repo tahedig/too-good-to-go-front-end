@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react'
+import { ShoppingBag } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { SearchField } from '@/components/ui/SearchField'
 import { Select } from '@/components/ui/Select'
 import { StatCard } from '@/components/ui/StatCard'
+import {
+  AdminErrorCard,
+  AdminPagination,
+  AdminStatusPill,
+} from '@/features/admin/components/AdminUi'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
+import { getOfferStatusMeta } from '@/features/admin/utils/adminLabels'
 import { sanitizeImageUrl } from '@/lib/sanitize'
 import {
   adminOffersOrdersApi,
+  type AdminCategoryItem,
   type AdminOfferItem,
   type AdminOfferListResult,
 } from '@/features/admin/api/adminOffersOrdersApi'
@@ -22,6 +30,7 @@ import { formatNumber } from '@/lib/format'
 const PAGE_SIZE = 20
 
 export default function AdminProductsPage() {
+  useDocumentTitle('محصولات')
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const statusFilter = searchParams.get('status') ?? 'all'
@@ -31,11 +40,33 @@ export default function AdminProductsPage() {
 
   const [searchInput, setSearchInput] = useState(search)
   const [reloadCount, setReloadCount] = useState(0)
+  const [categories, setCategories] = useState<AdminCategoryItem[]>([])
   const [result, setResult] = useState<{
     key: string
     data: AdminOfferListResult | null
     error: DescribedError | null
   } | null>(null)
+
+  const [prevSearch, setPrevSearch] = useState(search)
+  if (prevSearch !== search) {
+    setPrevSearch(search)
+    setSearchInput(search)
+  }
+
+  useEffect(() => {
+    let active = true
+    adminOffersOrdersApi
+      .listCategories()
+      .then((list) => {
+        if (active) setCategories(list)
+      })
+      .catch(() => {
+        // Leave empty; backend offers can still be filtered by status/search.
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const [pendingToggle, setPendingToggle] = useState<AdminOfferItem | null>(null)
   const [toggling, setToggling] = useState(false)
@@ -55,14 +86,6 @@ export default function AdminProductsPage() {
     },
     [setSearchParams],
   )
-
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'محصولات | ته‌دیگ'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
 
   useEffect(() => {
     if (searchInput.trim() === search) return
@@ -104,9 +127,13 @@ export default function AdminProductsPage() {
   const items = data?.items ?? []
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
   const hasFilters = statusFilter !== 'all' || categoryFilter !== 'all' || Boolean(search)
-  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
 
-  const categories = Array.from(new Set(items.map((p) => p.category).filter((c) => c && c !== '—')))
+  const categoryOptions =
+    categories.length > 0
+      ? categories.map((cat) => ({ value: cat.slug || cat.name, label: cat.name }))
+      : Array.from(new Set(items.map((p) => p.category).filter((c) => c && c !== '—'))).map(
+          (cat) => ({ value: cat, label: cat }),
+        )
 
   async function handleConfirmToggle() {
     if (!pendingToggle) return
@@ -182,7 +209,7 @@ export default function AdminProductsPage() {
           }
           options={[
             { value: 'all', label: 'همه دسته‌بندی‌ها' },
-            ...categories.map((cat) => ({ value: cat, label: cat })),
+            ...categoryOptions,
           ]}
         />
       </div>
@@ -194,36 +221,11 @@ export default function AdminProductsPage() {
       </dl>
 
       {error ? (
-        <StateCard
-          tone="error"
+        <AdminErrorCard
           title="محصولات بارگذاری نشد"
-          action={
-            error.unauthorized || error.forbidden ? (
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Link
-                  to={`/admin/login?returnTo=${loginReturnTo}`}
-                  className={linkButtonClass('primary', 'w-full')}
-                >
-                  ورود به پنل مدیریت
-                </Link>
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  size="md"
-                  onClick={() => setReloadCount((c) => c + 1)}
-                >
-                  تلاش دوباره
-                </Button>
-              </div>
-            ) : (
-              <Button fullWidth size="md" onClick={() => setReloadCount((c) => c + 1)}>
-                تلاش دوباره
-              </Button>
-            )
-          }
-        >
-          {error.message}
-        </StateCard>
+          error={error}
+          onRetry={() => setReloadCount((c) => c + 1)}
+        />
       ) : loading && items.length === 0 ? (
         <div role="status" aria-label="در حال بارگذاری" className="flex flex-col gap-3">
           {[0, 1].map((item) => (
@@ -279,13 +281,10 @@ export default function AdminProductsPage() {
                 )}
               </div>
 
-              <span
-                className={`inline-flex h-7 w-full items-center justify-center rounded-sm px-2 text-caption ${
-                  product.isActive ? 'bg-surface-sage text-success' : 'bg-error-subtle text-error'
-                }`}
-              >
-                {product.isActive ? 'فعال' : 'غیرفعال'}
-              </span>
+              <AdminStatusPill
+                label={getOfferStatusMeta(product.status, product.isActive).label}
+                className={getOfferStatusMeta(product.status, product.isActive).className}
+              />
 
               <dl className="flex flex-col gap-3">
                 <div className="flex justify-between gap-4">
@@ -348,7 +347,7 @@ export default function AdminProductsPage() {
                 </Button>
                 <Link
                   to={`/admin/products/${encodeURIComponent(product.id)}`}
-                  state={{ product }}
+                  state={{ product, backTo: location.pathname + location.search }}
                   className={linkButtonClass('outline', 'w-full')}
                 >
                   جزئیات
@@ -357,34 +356,12 @@ export default function AdminProductsPage() {
             </article>
           ))}
 
-          {totalPages > 1 && (
-            <nav
-              aria-label="صفحه‌بندی"
-              className="flex items-center justify-between gap-3 rounded-lg border border-border-default bg-surface p-4"
-            >
-              <Button
-                variant="tertiary"
-                size="sm"
-                icon={<ChevronRight className="size-6" />}
-                disabled={page <= 1 || loading}
-                onClick={() => updateParams({ page: String(page - 1) })}
-              >
-                قبلی
-              </Button>
-              <span className="text-caption text-text-secondary">
-                صفحهٔ {toPersianDigits(page)} از {toPersianDigits(totalPages)}
-              </span>
-              <Button
-                variant="tertiary"
-                size="sm"
-                disabled={page >= totalPages || loading}
-                onClick={() => updateParams({ page: String(page + 1) })}
-              >
-                بعدی
-                <ChevronLeft className="size-6" />
-              </Button>
-            </nav>
-          )}
+          <AdminPagination
+            page={page}
+            totalPages={totalPages}
+            disabled={loading}
+            onPageChange={(nextPage) => updateParams({ page: String(nextPage) })}
+          />
         </div>
       )}
 
@@ -396,6 +373,7 @@ export default function AdminProductsPage() {
         description={pendingToggle?.title ?? ''}
         cancelLabel="لغو"
         confirmLabel={pendingToggle?.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+        tone={pendingToggle?.isActive ? 'destructive' : 'default'}
         isLoading={toggling}
         error={toggleError}
       />

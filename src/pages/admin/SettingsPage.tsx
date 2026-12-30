@@ -1,69 +1,34 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { Button } from '@/components/ui/Button'
-import { InlineAlert } from '@/components/ui/InlineAlert'
-import { Input } from '@/components/ui/Input'
+import { useEffect, useState } from 'react'
 import { SearchField } from '@/components/ui/SearchField'
+import { AdminAccountCard } from '@/features/admin/AdminAccountCard'
+import { AdminErrorCard, AdminPagination } from '@/features/admin/components/AdminUi'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
+import {
+  getActivityActionLabel,
+  getActivityEntityLabel,
+} from '@/features/admin/utils/adminLabels'
 import {
   adminSupportSettingsApi,
   type AdminActivityLogItem,
 } from '@/features/admin/api/adminSupportSettingsApi'
 import { describeError, type DescribedError } from '@/features/vendor-approval/errors'
-import { StateCard } from '@/features/vendor-approval/components/VendorUi'
-import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
-import { AdminAccountCard } from '@/features/admin/AdminAccountCard'
+import { toPersianDigits } from '@/lib/digits'
 
 type SettingsTab = 'account' | 'activity'
 
+const PAGE_SIZE = 20
+
 export default function AdminSettingsPage() {
-  const location = useLocation()
-  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
+  useDocumentTitle('تنظیمات')
 
   const [tab, setTab] = useState<SettingsTab>('account')
   const [reloadCount, setReloadCount] = useState(0)
-  const [supportPhone, setSupportPhone] = useState('')
-  const [cancelWindowHours, setCancelWindowHours] = useState('2')
-  const [maintenanceMode, setMaintenanceMode] = useState(false)
-  const [loadingSettings, setLoadingSettings] = useState(true)
-  const [savingSettings, setSavingSettings] = useState(false)
-  const [settingsError, setSettingsError] = useState<DescribedError | null>(null)
-
   const [activitySearch, setActivitySearch] = useState('')
+  const [activityPage, setActivityPage] = useState(1)
+  const [activityTotal, setActivityTotal] = useState(0)
   const [activityItems, setActivityItems] = useState<AdminActivityLogItem[]>([])
   const [loadingActivity, setLoadingActivity] = useState(false)
   const [activityError, setActivityError] = useState<DescribedError | null>(null)
-  const [banner, setBanner] = useState<{ tone: 'success' | 'error'; message: string } | null>(null)
-
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'تنظیمات | ته‌دیگ'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
-
-  useEffect(() => {
-    if (tab !== 'account') return
-    let active = true
-    adminSupportSettingsApi
-      .getSettings()
-      .then((dto) => {
-        if (!active) return
-        setSettingsError(null)
-        setSupportPhone(dto.supportPhone)
-        setCancelWindowHours(String(dto.cancelWindowHours))
-        setMaintenanceMode(dto.maintenanceMode)
-      })
-      .catch((caught) => {
-        if (active) setSettingsError(describeError(caught, 'بارگذاری تنظیمات انجام نشد.'))
-      })
-      .finally(() => {
-        if (active) setLoadingSettings(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [tab, reloadCount])
 
   useEffect(() => {
     if (tab !== 'activity') return
@@ -72,9 +37,11 @@ export default function AdminSettingsPage() {
       setLoadingActivity(true)
       setActivityError(null)
       adminSupportSettingsApi
-        .listActivity({ search: activitySearch })
+        .listActivity({ search: activitySearch, page: activityPage, limit: PAGE_SIZE })
         .then((res) => {
-          if (active) setActivityItems(res.items)
+          if (!active) return
+          setActivityItems(res.items)
+          setActivityTotal(res.total)
         })
         .catch((caught) => {
           if (active) setActivityError(describeError(caught, 'بارگذاری فعالیت‌ها انجام نشد.'))
@@ -87,30 +54,9 @@ export default function AdminSettingsPage() {
       active = false
       clearTimeout(timer)
     }
-  }, [tab, activitySearch, reloadCount])
+  }, [tab, activitySearch, activityPage, reloadCount])
 
-  async function handleSaveSettings(event: FormEvent) {
-    event.preventDefault()
-    setSavingSettings(true)
-    try {
-      const updated = await adminSupportSettingsApi.updateSettings({
-        support_phone: supportPhone.trim(),
-        cancel_window_hours: Number(cancelWindowHours) || 0,
-        maintenance_mode: maintenanceMode,
-      })
-      setSupportPhone(updated.supportPhone)
-      setCancelWindowHours(String(updated.cancelWindowHours))
-      setMaintenanceMode(updated.maintenanceMode)
-      setBanner({ tone: 'success', message: 'تنظیمات پلتفرم ذخیره شد.' })
-    } catch (caught) {
-      setBanner({
-        tone: 'error',
-        message: describeError(caught, 'ذخیره تنظیمات انجام نشد.').message,
-      })
-    } finally {
-      setSavingSettings(false)
-    }
-  }
+  const totalPages = Math.max(1, Math.ceil(activityTotal / PAGE_SIZE))
 
   return (
     <div className="mx-auto flex w-full max-w-260 flex-col gap-4">
@@ -149,68 +95,9 @@ export default function AdminSettingsPage() {
         </button>
       </div>
 
-      {banner && <InlineAlert tone={banner.tone}>{banner.message}</InlineAlert>}
-
       {tab === 'account' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+        <div className="mx-auto w-full max-w-160">
           <AdminAccountCard />
-
-          <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-5">
-            <h2 className="text-title-md text-primary">تنظیمات پلتفرم</h2>
-            {settingsError ? (
-              <StateCard
-                tone="error"
-                title="تنظیمات بارگذاری نشد"
-                action={
-                  settingsError.unauthorized || settingsError.forbidden ? (
-                    <Link
-                      to={`/admin/login?returnTo=${loginReturnTo}`}
-                      className={linkButtonClass('primary', 'w-full')}
-                    >
-                      ورود به پنل مدیریت
-                    </Link>
-                  ) : (
-                    <Button fullWidth onClick={() => setReloadCount((c) => c + 1)}>
-                      تلاش دوباره
-                    </Button>
-                  )
-                }
-              >
-                {settingsError.message}
-              </StateCard>
-            ) : loadingSettings ? (
-              <div className="h-48 animate-pulse rounded-lg bg-surface-secondary motion-reduce:animate-none" />
-            ) : (
-              <form onSubmit={handleSaveSettings} className="flex flex-col gap-4">
-                <Input
-                  label="شماره تماس پشتیبانی"
-                  dir="ltr"
-                  value={supportPhone}
-                  onChange={(e) => setSupportPhone(e.target.value)}
-                />
-                <Input
-                  label="مهلت لغو پیش‌فرض (ساعت قبل از تحویل)"
-                  type="number"
-                  min={0}
-                  max={24}
-                  value={cancelWindowHours}
-                  onChange={(e) => setCancelWindowHours(e.target.value)}
-                />
-                <label className="flex items-center justify-between gap-3 rounded-md border border-border-default p-3 text-label-md text-primary">
-                  <span>حالت نگهداری سامانه</span>
-                  <input
-                    type="checkbox"
-                    checked={maintenanceMode}
-                    onChange={(e) => setMaintenanceMode(e.target.checked)}
-                    className="size-5 accent-primary"
-                  />
-                </label>
-                <Button type="submit" fullWidth isLoading={savingSettings}>
-                  ذخیره تنظیمات
-                </Button>
-              </form>
-            )}
-          </section>
         </div>
       )}
 
@@ -220,33 +107,24 @@ export default function AdminSettingsPage() {
             label="جست‌وجو در فعالیت‌ها"
             placeholder="جست‌وجو در فعالیت‌ها"
             value={activitySearch}
-            onChange={(e) => setActivitySearch(e.target.value)}
-            onClear={() => setActivitySearch('')}
+            onChange={(e) => {
+              setActivitySearch(e.target.value)
+              setActivityPage(1)
+            }}
+            onClear={() => {
+              setActivitySearch('')
+              setActivityPage(1)
+            }}
             className="bg-surface"
           />
 
           {activityError ? (
-            <StateCard
-              tone="error"
+            <AdminErrorCard
               title="فعالیت‌ها بارگذاری نشد"
-              action={
-                activityError.unauthorized || activityError.forbidden ? (
-                  <Link
-                    to={`/admin/login?returnTo=${loginReturnTo}`}
-                    className={linkButtonClass('primary', 'w-full')}
-                  >
-                    ورود به پنل مدیریت
-                  </Link>
-                ) : (
-                  <Button fullWidth onClick={() => setReloadCount((c) => c + 1)}>
-                    تلاش دوباره
-                  </Button>
-                )
-              }
-            >
-              {activityError.message}
-            </StateCard>
-          ) : loadingActivity ? (
+              error={activityError}
+              onRetry={() => setReloadCount((c) => c + 1)}
+            />
+          ) : loadingActivity && activityItems.length === 0 ? (
             <div className="h-48 animate-pulse rounded-lg bg-surface-secondary motion-reduce:animate-none" />
           ) : (
             <section className="flex flex-col gap-3 rounded-lg border border-border-default bg-surface p-5">
@@ -254,21 +132,37 @@ export default function AdminSettingsPage() {
               {activityItems.length === 0 ? (
                 <p className="text-body-md text-text-secondary">فعالیتی ثبت نشده است.</p>
               ) : (
-                activityItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-col gap-1 rounded-lg border border-border-default p-4 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div>
-                      <p className="text-label-lg text-primary">
-                        {item.action} · {item.entityType} {item.entityId}
-                      </p>
-                      <p className="text-caption text-text-secondary">{item.adminName}</p>
+                activityItems.map((item) => {
+                  const actionLabel = getActivityActionLabel(item.action)
+                  const entityLabel = getActivityEntityLabel(item.entityType)
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex flex-col gap-1.5 rounded-lg border border-border-default p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex flex-col gap-1">
+                        <p className="text-label-lg text-primary">
+                          {actionLabel}
+                          {entityLabel ? ` · ${entityLabel}` : ''}
+                        </p>
+                        <p className="text-caption text-text-secondary">
+                          {item.adminName}
+                          {item.ip ? ` · ${toPersianDigits(item.ip)}` : ''}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-caption text-text-secondary">
+                        {item.createdAt}
+                      </span>
                     </div>
-                    <span className="text-caption text-text-secondary">{item.createdAt}</span>
-                  </div>
-                ))
+                  )
+                })
               )}
+              <AdminPagination
+                page={activityPage}
+                totalPages={totalPages}
+                disabled={loadingActivity}
+                onPageChange={setActivityPage}
+              />
             </section>
           )}
         </div>

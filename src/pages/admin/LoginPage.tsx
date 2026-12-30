@@ -8,6 +8,7 @@ import { adminAuthApi } from '@/features/auth/api/adminAuthApi'
 import OtpCodeInput from '@/features/auth/components/OtpCodeInput'
 import { ApiError } from '@/lib/api/client'
 import { toEnglishDigits, toPersianDigits } from '@/lib/digits'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
 import { sanitizeReturnTo } from '@/lib/sanitize'
 
 type AdminLoginStep = 'phone' | 'otp' | 'denied'
@@ -55,13 +56,7 @@ export default function AdminLoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [resending, setResending] = useState(false)
 
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'ورود مدیریت | ته‌دیگ'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
+  useDocumentTitle('ورود مدیریت')
 
   useEffect(() => {
     if (step !== 'otp' || resendSecondsLeft <= 0) return
@@ -259,9 +254,9 @@ export default function AdminLoginPage() {
   }
 
   const workspaceReturn =
-    deniedRole === 'customer' || deniedRole === 'user'
-      ? { label: 'بازگشت به صفحه اصلی', to: '/' }
-      : { label: 'بازگشت به فضای فروشنده', to: '/vendor' }
+    deniedRole === 'vendor'
+      ? { label: 'بازگشت به فضای فروشنده', to: '/vendor' }
+      : { label: 'بازگشت به صفحه اصلی', to: '/' }
 
   return (
     <div className="flex w-full max-w-[358px] flex-col gap-4 sm:max-w-[432px]">

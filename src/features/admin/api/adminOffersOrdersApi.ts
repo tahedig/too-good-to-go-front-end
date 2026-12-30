@@ -1,24 +1,11 @@
 import { apiRequest } from '@/lib/api/client'
-import { formatVendorDate } from '@/features/vendor-approval/constants'
-
-const ORDER_STATUS_META: Record<string, { label: string; className: string }> = {
-  pending_payment: { label: 'در انتظار پرداخت', className: 'bg-warning-subtle text-warning' },
-  paid: { label: 'پرداخت‌شده', className: 'bg-surface-sage text-success' },
-  ready: { label: 'آماده تحویل', className: 'bg-surface-sage text-success' },
-  completed: { label: 'تحویل‌شده', className: 'bg-surface-sage text-primary' },
-  cancelled: { label: 'لغوشده', className: 'bg-error-subtle text-error' },
-  expired: { label: 'منقضی‌شده', className: 'bg-surface-secondary text-text-secondary' },
-  no_show: { label: 'عدم مراجعه', className: 'bg-error-subtle text-error' },
-}
-
-export function getOrderStatusMeta(status: string) {
-  return (
-    ORDER_STATUS_META[status] ?? {
-      label: status || 'فعال',
-      className: 'bg-surface-sage text-success',
-    }
-  )
-}
+import {
+  buildAdminQuery,
+  formatAdminDate,
+  formatAdminDateTime,
+  formatPickupWindow,
+} from '@/features/admin/utils/adminFormat'
+export { getOrderStatusMeta } from '@/features/admin/utils/adminLabels'
 
 export type AdminOfferItem = {
   id: string
@@ -105,7 +92,7 @@ export type AdminOrderDetail = {
   unitPrice: number
   originalTotal: number
   finalTotal: number
-  paymentStatus: string
+  paymentStatus: string | null
   deliveryStatus: string
   cancelDeadline: string
   customerId: string
@@ -113,13 +100,11 @@ export type AdminOrderDetail = {
   createdAt: string
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
-  const sp = new URLSearchParams()
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && String(v).trim() !== '') sp.set(k, String(v).trim())
-  })
-  const qs = sp.toString()
-  return qs ? `?${qs}` : ''
+export type AdminCategoryItem = {
+  id: number
+  slug: string
+  name: string
+  kind: string
 }
 
 function normalizeOffer(raw: Record<string, unknown>): AdminOfferItem {
@@ -128,11 +113,17 @@ function normalizeOffer(raw: Record<string, unknown>): AdminOfferItem {
     typeof raw.is_active === 'boolean' ? raw.is_active : status === 'active' || status === 'published'
   const pickupStart = typeof raw.pickup_start === 'string' ? raw.pickup_start : ''
   const pickupEnd = typeof raw.pickup_end === 'string' ? raw.pickup_end : ''
-  const pickupWindow =
-    (typeof raw.pickup_window === 'string' && raw.pickup_window) ||
-    (pickupStart && pickupEnd ? `${pickupStart}–${pickupEnd}` : '—')
+  const pickupWindow = formatPickupWindow(
+    pickupStart,
+    pickupEnd,
+    typeof raw.pickup_window === 'string' ? raw.pickup_window : null,
+  )
 
-  const rawDate = typeof raw.pickup_date === 'string' ? raw.pickup_date : typeof raw.created_at === 'string' ? raw.created_at : ''
+  const rawDate =
+    typeof raw.pickup_date === 'string' && raw.pickup_date
+      ? raw.pickup_date
+      : pickupStart || (typeof raw.created_at === 'string' ? raw.created_at : '')
+  const rawCancelDeadline = typeof raw.cancel_deadline === 'string' ? raw.cancel_deadline : null
 
   return {
     id: String(raw.id ?? ''),
@@ -145,11 +136,11 @@ function normalizeOffer(raw: Record<string, unknown>): AdminOfferItem {
     price: Number(raw.price ?? raw.discounted_price ?? 0),
     quantityAvailable: Number(raw.quantity_available ?? raw.stock ?? raw.quantity ?? 0),
     reservedCount: Number(raw.reserved_count ?? 0),
-    pickupDate: rawDate ? formatVendorDate(rawDate) : '—',
+    pickupDate: formatAdminDate(rawDate),
     pickupWindow,
-    cancelDeadline: typeof raw.cancel_deadline === 'string' && raw.cancel_deadline ? raw.cancel_deadline : '—',
-    address: typeof raw.address === 'string' && raw.address ? raw.address : '—',
-    allergens: typeof raw.allergens === 'string' && raw.allergens ? raw.allergens : 'نامشخص',
+    cancelDeadline: formatAdminDateTime(rawCancelDeadline),
+    address: typeof raw.address === 'string' && raw.address.trim() ? raw.address : '—',
+    allergens: typeof raw.allergens === 'string' && raw.allergens.trim() ? raw.allergens : 'نامشخص',
     imageUrl: typeof raw.image_url === 'string' ? raw.image_url : null,
     isActive,
     status,
@@ -199,7 +190,7 @@ export const adminOffersOrdersApi = {
     params: { search?: string; status?: string; category?: string; page?: number; limit?: number } = {},
   ): Promise<AdminOfferListResult> {
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/offers${buildQuery({
+      `/admin/offers${buildAdminQuery({
         search: params.search,
         status: params.status === 'all' ? undefined : params.status,
         category: params.category === 'all' ? undefined : params.category,
@@ -255,7 +246,7 @@ export const adminOffersOrdersApi = {
     } = {},
   ): Promise<AdminOrderListResult> {
     const raw = await apiRequest<Record<string, unknown>>(
-      `/admin/orders${buildQuery({
+      `/admin/orders${buildAdminQuery({
         search: params.search,
         status: params.status === 'all' ? undefined : params.status,
         store_id: params.store_id === 'all' ? undefined : params.store_id,
@@ -266,6 +257,19 @@ export const adminOffersOrdersApi = {
       })}`,
     )
     return normalizeOrderListResponse(raw ?? {}, params.page ?? 1, params.limit ?? 20)
+  },
+
+  async listCategories(): Promise<AdminCategoryItem[]> {
+    const raw = await apiRequest<{ items?: Record<string, unknown>[] }>('/home/categories')
+    const items = Array.isArray(raw?.items) ? raw.items : []
+    return items
+      .map((item) => ({
+        id: Number(item.id ?? 0),
+        slug: String(item.slug ?? ''),
+        name: String(item.name_fa ?? item.name ?? ''),
+        kind: String(item.kind ?? ''),
+      }))
+      .filter((item) => item.name)
   },
 
   async getOrder(orderId: string): Promise<AdminOrderDetail> {
@@ -301,12 +305,11 @@ export const adminOffersOrdersApi = {
       unitPrice: Number(raw?.unit_price ?? items[0]?.unitPrice ?? 0),
       originalTotal: Number(raw?.original_total ?? raw?.final_total ?? 0),
       finalTotal: Number(raw?.final_total ?? 0),
-      paymentStatus: String(raw?.payment_status ?? '—'),
-      deliveryStatus: String(raw?.delivery_status ?? '—'),
-      cancelDeadline:
-        typeof raw?.cancel_deadline === 'string' && raw.cancel_deadline
-          ? raw.cancel_deadline
-          : '—',
+      paymentStatus: typeof raw?.payment_status === 'string' ? raw.payment_status : null,
+      deliveryStatus: String(raw?.delivery_status ?? ''),
+      cancelDeadline: formatAdminDateTime(
+        typeof raw?.cancel_deadline === 'string' ? raw.cancel_deadline : null,
+      ),
       customerId: String(raw?.customer_id ?? ''),
       customerName: String(raw?.customer_name ?? 'مشتری'),
       createdAt: String(raw?.created_at ?? ''),

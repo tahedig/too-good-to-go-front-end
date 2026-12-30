@@ -1,5 +1,6 @@
 import type { ListingStatus } from '@/components/ui/StatusBadge'
 import { env } from '@/config/env'
+import { buildAdminQuery, formatAdminDate } from '@/features/admin/utils/adminFormat'
 import { ApiError, apiRequest } from '@/lib/api/client'
 import { adminVendorsApi, type AdminVendorListDto } from './adminVendorsApi'
 
@@ -176,25 +177,11 @@ function mapStatusBadge(status?: string): { badgeStatus: ListingStatus; statusLa
   }
 }
 
-function formatActivityDate(dateString?: string): string {
-  if (!dateString) return ''
-  const date = new Date(dateString)
-  if (Number.isNaN(date.getTime())) return dateString
-  return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Tehran',
-  }).format(date)
-}
-
 function buildDashboardQueryString(query: AdminDashboardQuery = {}): string {
-  const params = new URLSearchParams()
-  const limit = query.activityLimit ?? 5
-  params.set('activity_limit', String(limit))
-  if (query.activityType) params.set('activity_type', query.activityType)
-  const serialized = params.toString()
-  return serialized ? `?${serialized}` : ''
+  return buildAdminQuery({
+    activity_limit: query.activityLimit ?? 5,
+    activity_type: query.activityType,
+  })
 }
 
 function normalizeDashboardResponse(dto: AdminDashboardResponseDto): AdminDashboardData {
@@ -230,7 +217,7 @@ function normalizeDashboardResponse(dto: AdminDashboardResponseDto): AdminDashbo
         type: item.type ?? 'store_application',
         storeName: item.title,
         ownerName: item.actor_name || '—',
-        dateLabel: formatActivityDate(item.occurred_at),
+        dateLabel: formatAdminDate(item.occurred_at, ''),
         badgeStatus,
         statusLabel,
         amount: item.amount ?? null,
@@ -269,7 +256,7 @@ function buildFromVendorsSummary(vendors: AdminVendorListDto): AdminDashboardDat
         type: 'store_application',
         storeName: item.store_name,
         ownerName: item.owner_name || '—',
-        dateLabel: formatActivityDate(item.submitted_at),
+        dateLabel: formatAdminDate(item.submitted_at, ''),
         badgeStatus,
         statusLabel,
         amount: null,

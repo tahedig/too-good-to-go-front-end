@@ -1,4 +1,5 @@
 import { apiRequest } from '@/lib/api/client'
+import { formatAdminDateRange, formatPickupWindow } from '@/features/admin/utils/adminFormat'
 import type {
   Vendor,
   VendorListQuery,
@@ -315,7 +316,7 @@ function normalizeSubscription(raw: RawSubscriptionDto): AdminStoreSubscription 
   const end = typeof raw.period_end === 'string' ? raw.period_end : ''
   const periodLabel =
     (typeof raw.period_label === 'string' && raw.period_label) ||
-    (start && end ? `${start} تا ${end}` : '—')
+    formatAdminDateRange(start, end)
   const remainingRaw = raw.remaining_days ?? raw.days_remaining ?? raw.remainingDays
   const remainingDays = typeof remainingRaw === 'number' ? remainingRaw : null
   const status = (typeof raw.status === 'string' && raw.status) || 'active'
@@ -346,7 +347,11 @@ function normalizeOffer(raw: Record<string, unknown>): AdminStoreOfferItem {
     imageUrl: typeof raw.image_url === 'string' ? raw.image_url : null,
     isActive,
     status,
-    pickupWindow: pickupStart && pickupEnd ? `${pickupStart}–${pickupEnd}` : '',
+    pickupWindow: formatPickupWindow(
+      pickupStart,
+      pickupEnd,
+      typeof raw.pickup_window === 'string' ? raw.pickup_window : null,
+    ),
     description: typeof raw.description === 'string' ? raw.description : '',
   }
 }
@@ -376,7 +381,10 @@ async function listStores(params: {
   for (let page = 1; page <= targetPage; page += 1) {
     const query = new URLSearchParams({ limit: String(pageSize) })
     if (params.search?.trim()) query.set('search', params.search.trim())
-    if (params.status && params.status !== 'all') query.set('status', params.status)
+    // Backend GET /admin/stores uses `accepts_orders` for active/inactive toggle
+    // and reserves `status` for approval status (pending|approved|rejected|suspended).
+    if (params.status === 'active') query.set('accepts_orders', 'true')
+    if (params.status === 'inactive') query.set('accepts_orders', 'false')
     if (cursor) query.set('cursor', cursor)
 
     dto = await apiRequest<AdminManagedStoreListDto>(`/admin/stores?${query}`)

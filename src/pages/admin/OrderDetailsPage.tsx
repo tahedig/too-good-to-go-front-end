@@ -1,6 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { Button } from '@/components/ui/Button'
+import {
+  AdminErrorCard,
+  AdminStatusPill,
+  DetailRow,
+} from '@/features/admin/components/AdminUi'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
+import {
+  getDeliveryStatusMeta,
+  getPaymentStatusMeta,
+} from '@/features/admin/utils/adminLabels'
 import {
   adminOffersOrdersApi,
   getOrderStatusMeta,
@@ -8,36 +17,19 @@ import {
 } from '@/features/admin/api/adminOffersOrdersApi'
 import { formatVendorDate } from '@/features/vendor-approval/constants'
 import { describeError, type DescribedError } from '@/features/vendor-approval/errors'
-import { BackToListLink, StateCard } from '@/features/vendor-approval/components/VendorUi'
+import { BackToListLink } from '@/features/vendor-approval/components/VendorUi'
 import { linkButtonClass } from '@/features/vendor-approval/components/linkButtonClass'
-import { toPersianDigits } from '@/lib/digits'
 import { formatNumber } from '@/lib/format'
 
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4">
-      <dt className="shrink-0 text-caption text-text-secondary">{label}</dt>
-      <dd className="text-end text-label-md text-primary">{children}</dd>
-    </div>
-  )
-}
-
 export default function AdminOrderDetailsPage() {
+  useDocumentTitle('جزئیات سفارش')
   const { reservationId = '' } = useParams()
   const location = useLocation()
-  const loginReturnTo = encodeURIComponent(location.pathname + location.search)
+  const backTo = (location.state as { backTo?: string } | null)?.backTo ?? '/admin/orders'
 
   const [reloadCount, setReloadCount] = useState(0)
   const [order, setOrder] = useState<AdminOrderDetail | null>(null)
   const [loadError, setLoadError] = useState<DescribedError | null>(null)
-
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'جزئیات سفارش | ته‌دیگ'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
 
   useEffect(() => {
     if (!reservationId) return
@@ -61,49 +53,16 @@ export default function AdminOrderDetailsPage() {
   if (loadError && !order) {
     return (
       <div className="mx-auto flex w-full max-w-160 flex-col gap-4">
-        <StateCard
-          tone="error"
+        <AdminErrorCard
           title={loadError.notFound ? 'سفارش پیدا نشد' : 'جزئیات سفارش بارگذاری نشد'}
-          action={
-            loadError.unauthorized || loadError.forbidden ? (
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Link
-                  to={`/admin/login?returnTo=${loginReturnTo}`}
-                  className={linkButtonClass('primary', 'w-full')}
-                >
-                  ورود به پنل مدیریت
-                </Link>
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  size="md"
-                  onClick={() => {
-                    setLoadError(null)
-                    setReloadCount((c) => c + 1)
-                  }}
-                >
-                  تلاش دوباره
-                </Button>
-              </div>
-            ) : (
-              !loadError.notFound && (
-                <Button
-                  fullWidth
-                  size="md"
-                  onClick={() => {
-                    setLoadError(null)
-                    setReloadCount((c) => c + 1)
-                  }}
-                >
-                  تلاش دوباره
-                </Button>
-              )
-            )
-          }
-        >
-          {loadError.message}
-        </StateCard>
-        <BackToListLink to="/admin/orders" label="بازگشت به سفارشات" />
+          error={loadError}
+          hideRetryOnNotFound
+          onRetry={() => {
+            setLoadError(null)
+            setReloadCount((c) => c + 1)
+          }}
+        />
+        <BackToListLink to={backTo} label="بازگشت" />
       </div>
     )
   }
@@ -118,6 +77,8 @@ export default function AdminOrderDetailsPage() {
   }
 
   const badge = getOrderStatusMeta(order.status)
+  const paymentMeta = getPaymentStatusMeta(order.paymentStatus)
+  const deliveryMeta = getDeliveryStatusMeta(order.deliveryStatus)
 
   return (
     <div className="flex flex-col gap-4">
@@ -125,11 +86,7 @@ export default function AdminOrderDetailsPage() {
         <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 lg:p-5">
           <h1 className="text-title-md text-primary">{order.customerName}</h1>
 
-          <span
-            className={`inline-flex h-7 w-full items-center justify-center rounded-sm px-2 text-caption ${badge.className}`}
-          >
-            {badge.label}
-          </span>
+          <AdminStatusPill label={badge.label} className={badge.className} />
 
           <h2 className="text-label-lg text-primary">{order.offerTitle}</h2>
 
@@ -147,6 +104,7 @@ export default function AdminOrderDetailsPage() {
                 ? `/admin/products/${encodeURIComponent(order.offerId)}`
                 : '/admin/products'
             }
+            state={{ backTo: location.pathname }}
             className={linkButtonClass('outline', 'w-full')}
           >
             مشخصات محصول
@@ -170,9 +128,21 @@ export default function AdminOrderDetailsPage() {
           <dl className="flex flex-col gap-3">
             <DetailRow label="قیمت هر بسته">{formatNumber(order.unitPrice)} تومان</DetailRow>
             <DetailRow label="تعداد">{formatNumber(order.quantity)} بسته</DetailRow>
-            <DetailRow label="پرداخت دریافت‌شده">{order.paymentStatus}</DetailRow>
-            <DetailRow label="تحویل">{order.deliveryStatus}</DetailRow>
-            <DetailRow label="مهلت لغو">{toPersianDigits(order.cancelDeadline)}</DetailRow>
+            <DetailRow label="وضعیت پرداخت">
+              <AdminStatusPill
+                label={paymentMeta.label}
+                className={paymentMeta.className}
+                fullWidth={false}
+              />
+            </DetailRow>
+            <DetailRow label="وضعیت تحویل">
+              <AdminStatusPill
+                label={deliveryMeta.label}
+                className={deliveryMeta.className}
+                fullWidth={false}
+              />
+            </DetailRow>
+            <DetailRow label="مهلت لغو">{order.cancelDeadline}</DetailRow>
           </dl>
 
           <Link
@@ -181,6 +151,7 @@ export default function AdminOrderDetailsPage() {
                 ? `/admin/customers/${encodeURIComponent(order.customerId)}`
                 : '/admin/customers'
             }
+            state={{ backTo: location.pathname }}
             className={linkButtonClass('outline', 'w-full bg-surface')}
           >
             مشخصات مشتری
@@ -188,7 +159,7 @@ export default function AdminOrderDetailsPage() {
         </section>
       </div>
 
-      <BackToListLink to="/admin/orders" label="بازگشت به سفارشات" />
+      <BackToListLink to={backTo} label="بازگشت" />
     </div>
   )
 }

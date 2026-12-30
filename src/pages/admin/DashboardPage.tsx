@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { InlineAlert } from '@/components/ui/InlineAlert'
 import { StatCard } from '@/components/ui/StatCard'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { useDocumentTitle } from '@/features/admin/utils/useDocumentTitle'
 import {
   adminDashboardApi,
   type AdminActivityType,
@@ -37,7 +38,7 @@ function getActivityRoute(type: AdminActivityType, id: string): string {
   const hasEntityId = Boolean(id) && !id.startsWith('activity-')
   switch (type) {
     case 'reservation':
-      return '/admin/orders'
+      return hasEntityId ? `/admin/orders/${encodeURIComponent(id)}` : '/admin/orders'
     case 'store_decision':
       return hasEntityId ? `/admin/stores/${encodeURIComponent(id)}` : '/admin/stores'
     default:
@@ -53,13 +54,7 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState<{ message: string; status?: number } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
-  useEffect(() => {
-    const previousTitle = document.title
-    document.title = 'داشبورد مدیریت | ته‌دیگ'
-    return () => {
-      document.title = previousTitle
-    }
-  }, [])
+  useDocumentTitle('داشبورد مدیریت')
 
   useEffect(() => {
     let active = true
@@ -115,52 +110,47 @@ export default function AdminDashboardPage() {
 
   const metricCards = [
     {
-      key: 'registeredStores',
-      label: 'فروشگاه‌های ثبت‌شده',
-      value: formatMetric(metrics?.registeredStores),
-      orderClass: 'lg:order-3',
-    },
-    {
-      key: 'knownCustomers',
-      label: 'مشتریان شناخته‌شده',
-      value: formatMetric(metrics?.knownCustomers),
-      orderClass: 'lg:order-4',
-    },
-    {
       key: 'activeProducts',
       label: 'محصولات فعال',
       value: formatMetric(metrics?.activeProducts),
-      orderClass: 'lg:order-1',
     },
     {
       key: 'activeStores',
       label: 'فروشگاه‌های فعال',
       value: formatMetric(metrics?.activeStores),
-      orderClass: 'lg:order-2',
     },
     {
-      key: 'completedReservations',
-      label: 'رزروهای تکمیل‌شده',
-      value: formatMetric(metrics?.completedReservations),
-      orderClass: 'lg:order-7',
+      key: 'registeredStores',
+      label: 'فروشگاه‌های ثبت‌شده',
+      value: formatMetric(metrics?.registeredStores),
     },
     {
-      key: 'activeReservations',
-      label: 'رزروهای فعال',
-      value: formatMetric(metrics?.activeReservations),
-      orderClass: 'lg:order-8',
+      key: 'knownCustomers',
+      label: 'مشتریان شناخته‌شده',
+      value: formatMetric(metrics?.knownCustomers),
     },
     {
       key: 'pendingRequests',
       label: 'درخواست‌های در انتظار',
       value: formatMetric(metrics?.pendingRequests),
-      orderClass: 'lg:order-5',
     },
     {
       key: 'platformCommission',
       label: 'کمیسیون پلتفرم',
-      value: formatMetric(metrics?.platformCommission),
-      orderClass: 'lg:order-6',
+      value:
+        metrics?.platformCommission === undefined
+          ? '—'
+          : `${formatNumber(metrics.platformCommission)} تومان`,
+    },
+    {
+      key: 'completedReservations',
+      label: 'رزروهای تکمیل‌شده',
+      value: formatMetric(metrics?.completedReservations),
+    },
+    {
+      key: 'activeReservations',
+      label: 'رزروهای فعال',
+      value: formatMetric(metrics?.activeReservations),
     },
   ]
 
@@ -228,12 +218,7 @@ export default function AdminDashboardPage() {
 
       <section aria-label="نماگرهای مدیریت" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {metricCards.map((card) => (
-          <StatCard
-            key={card.key}
-            label={card.label}
-            value={card.value}
-            className={card.orderClass}
-          />
+          <StatCard key={card.key} label={card.label} value={card.value} />
         ))}
       </section>
 
@@ -292,6 +277,7 @@ export default function AdminDashboardPage() {
               <li key={item.id}>
                 <Link
                   to={getActivityRoute(item.type, item.id)}
+                  state={{ backTo: '/admin' }}
                   className="flex flex-col gap-2.5 rounded-sm transition-opacity hover:opacity-80 lg:gap-4"
                 >
                   <div className="flex items-center gap-2.5">
