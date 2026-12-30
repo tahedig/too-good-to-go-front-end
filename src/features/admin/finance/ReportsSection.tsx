@@ -25,9 +25,10 @@ export function ReportsSection({
           </div>
           <div className="w-48">
             <Select
+              variant="filter"
               label="بازه زمانی"
               value={period}
-              onChange={(e) => onPeriodChange(e.target.value as FinancePeriod)}
+              onValueChange={(value) => onPeriodChange(value as FinancePeriod)}
               options={FINANCE_PERIOD_OPTIONS}
             />
           </div>

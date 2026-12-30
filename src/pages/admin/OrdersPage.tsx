@@ -116,11 +116,12 @@ export default function AdminOrdersPage() {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select
+          variant="filter"
           label="وضعیت"
           value={statusFilter}
-          onChange={(event) =>
+          onValueChange={(value) =>
             updateParams({
-              status: event.target.value === 'all' ? null : event.target.value,
+              status: value === 'all' ? null : value,
               page: null,
             })
           }

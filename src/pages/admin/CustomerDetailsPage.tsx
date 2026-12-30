@@ -150,9 +150,10 @@ export default function AdminCustomerDetailsPage() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Select
+            variant="filter"
             label="وضعیت"
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onValueChange={(value) => setStatusFilter(value)}
             options={[
               { value: 'all', label: 'همه' },
               { value: 'pending_payment', label: 'در انتظار پرداخت' },

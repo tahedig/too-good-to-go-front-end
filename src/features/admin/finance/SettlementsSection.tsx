@@ -45,9 +45,10 @@ export function SettlementsSection({
   return (
     <div className="flex flex-col gap-4">
       <Select
+        variant="filter"
         label="وضعیت تسویه"
         value={status}
-        onChange={(e) => onStatusChange(e.target.value)}
+        onValueChange={(value) => onStatusChange(value)}
         options={[
           { value: 'all', label: 'همه' },
           { value: 'pending', label: 'در انتظار بررسی' },

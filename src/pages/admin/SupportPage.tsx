@@ -346,9 +346,10 @@ export default function AdminSupportPage() {
         )}
         <form id="support-reply-form" onSubmit={handleSaveReply} className="flex flex-col gap-4">
           <Select
+            variant="filter"
             label="وضعیت تیکت"
             value={nextStatus}
-            onChange={(e) => setNextStatus(e.target.value as SupportTicketStatus)}
+            onValueChange={(value) => setNextStatus(value as SupportTicketStatus)}
             options={[
               { value: 'open', label: 'باز' },
               { value: 'in_progress', label: 'در حال بررسی' },

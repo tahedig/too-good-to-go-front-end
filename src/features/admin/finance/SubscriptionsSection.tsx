@@ -46,9 +46,10 @@ export function SubscriptionsSection({
         className="bg-surface"
       />
       <Select
+        variant="filter"
         label="وضعیت اشتراک"
         value={status}
-        onChange={(e) => onStatusChange(e.target.value)}
+        onValueChange={(value) => onStatusChange(value)}
         options={[
           { value: 'all', label: 'همه' },
           { value: 'active', label: 'فعال' },

@@ -334,17 +334,27 @@ export default function ManagedStoresPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <Button
-                  variant={store.isActive ? 'destructive' : 'primary'}
-                  size="md"
-                  onClick={() => {
-                    setToggleError('')
-                    setBanner(null)
-                    setPendingToggle(store)
-                  }}
-                >
-                  {store.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
-                </Button>
+                {store.vendorStatus === 'approved' ? (
+                  <Button
+                    variant={store.isActive ? 'destructive' : 'primary'}
+                    size="md"
+                    onClick={() => {
+                      setToggleError('')
+                      setBanner(null)
+                      setPendingToggle(store)
+                    }}
+                  >
+                    {store.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+                  </Button>
+                ) : (
+                  <Link
+                    to={`/admin/store-requests/${encodeURIComponent(store.id)}`}
+                    state={{ backTo: location.pathname + location.search }}
+                    className={linkButtonClass('primary', 'w-full')}
+                  >
+                    بررسی درخواست
+                  </Link>
+                )}
                 <Link
                   to={`/admin/stores/${encodeURIComponent(store.id)}`}
                   state={{ store, backTo: location.pathname + location.search }}
