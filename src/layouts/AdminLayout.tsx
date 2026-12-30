@@ -71,7 +71,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     to: '/admin/orders',
-    label: 'سفارشات',
+    label: 'سفارش‌ها',
     icon: PackageCheck,
     matches: (pathname) => pathname === '/admin/orders' || pathname.startsWith('/admin/orders/'),
   },

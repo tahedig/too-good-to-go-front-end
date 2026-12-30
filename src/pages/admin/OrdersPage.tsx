@@ -24,7 +24,7 @@ import { formatNumber } from '@/lib/format'
 const PAGE_SIZE = 20
 
 export default function AdminOrdersPage() {
-  useDocumentTitle('سفارشات')
+  useDocumentTitle('سفارش‌ها')
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const statusFilter = searchParams.get('status') ?? 'all'
@@ -103,7 +103,7 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-260 flex-col gap-4">
-      <h1 className="sr-only">سفارشات</h1>
+      <h1 className="sr-only">سفارش‌ها</h1>
 
       <SearchField
         label="جست‌وجوی سفارش"
@@ -150,7 +150,7 @@ export default function AdminOrdersPage() {
 
       {error ? (
         <AdminErrorCard
-          title="سفارشات بارگذاری نشد"
+          title="سفارش‌ها بارگذاری نشد"
           error={error}
           onRetry={() => setReloadCount((c) => c + 1)}
         />
@@ -183,7 +183,7 @@ export default function AdminOrdersPage() {
           }
         >
           {hasFilters
-            ? 'برای مشاهدهٔ همهٔ سفارشات، فیلترها را پاک کنید.'
+            ? 'برای مشاهدهٔ همهٔ سفارش‌ها، فیلترها را پاک کنید.'
             : 'هنوز سفارشی ثبت نشده است.'}
         </StateCard>
       ) : (

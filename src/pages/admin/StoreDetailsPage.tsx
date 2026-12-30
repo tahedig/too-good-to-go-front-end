@@ -344,7 +344,7 @@ export default function StoreDetailsPage() {
               </span>
             </div>
             <dl className="flex flex-col gap-3">
-              <DetailRow label="پلن فعلی">{subscription?.planName ?? 'پایه'}</DetailRow>
+              <DetailRow label="طرح فعلی">{subscription?.planName ?? 'پایه'}</DetailRow>
               <DetailRow label="کمیسیون">
                 {subscription?.commissionRate !== null && subscription?.commissionRate !== undefined
                   ? `${toPersianDigits(subscription.commissionRate)}٪`

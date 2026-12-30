@@ -227,7 +227,7 @@ export const router = createBrowserRouter([
       {
         path: 'orders',
         element: <AdminOrdersPage />,
-        handle: { title: 'سفارشات' },
+        handle: { title: 'سفارش‌ها' },
       },
       {
         path: 'orders/:reservationId',

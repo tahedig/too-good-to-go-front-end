@@ -138,7 +138,7 @@ export default function AdminCustomerDetailsPage() {
       </section>
 
       <section className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface p-4 lg:p-5">
-        <h2 className="text-title-md text-primary">تاریخچهٔ سفارشات</h2>
+        <h2 className="text-title-md text-primary">تاریخچهٔ سفارش‌ها</h2>
 
         <SearchField
           label="جست‌وجوی سفارش"
